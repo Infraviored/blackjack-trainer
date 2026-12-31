@@ -53,12 +53,6 @@ const SUIT_PATH: Record<Card["suit"], ReactNode> = {
 };
 
 /** A plain suit filling its box, in the current colour. */
-export const SuitShape = ({ suit }: { suit: Card["suit"] }) => (
-  <svg viewBox="0 0 100 100" className="block w-full" fill="currentColor" aria-hidden>
-    {SUIT_PATH[suit]}
-  </svg>
-);
-
 function Suit({ suit, size, style }: { suit: Card["suit"]; size: string; style?: CSSProperties }) {
   return (
     <svg viewBox="0 0 100 100" style={{ width: size, height: size, display: "block", ...style }} fill="currentColor" aria-hidden>

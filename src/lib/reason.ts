@@ -1,7 +1,6 @@
 import { chartCode, playFor, sectionOf } from "./basicChart";
 import { Card, handTotal, value } from "./cards";
-import { chartPlay } from "./evDeviations";
-import { ACTION_LABEL, Action, Allowed, Rules } from "./strategy";
+import { ACTION_LABEL, Action, Rules } from "./strategy";
 
 /** One short German sentence or two on why a play is right, for someone who is still learning. */
 
@@ -16,12 +15,6 @@ interface Spot {
   /** true count, when the hand is being played by the count */
   tc?: number;
 }
-
-const limits = (allowed: Action[]): Allowed => ({
-  canDouble: allowed.includes("D"),
-  canSplit: allowed.includes("P"),
-  canSurrender: allowed.includes("R"),
-});
 
 /** The reason the chart's play is right. Only ever called when `answer` is the chart's play for this hand. */
 function chartReason({ hand, up, answer, allowed, rules }: Spot): string {
@@ -75,9 +68,7 @@ export function reason(spot: Spot): string {
   const code = chartCode(rules, hand, up, allowed);
   const cell = code && playFor(code, allowed);
   if (cell && cell !== answer) {
-    // Not what the chart says: either these particular cards, or the count.
-    if (chartPlay(hand, up, rules, limits(allowed)) === answer)
-      return `Ausnahme: Bei genau diesen Karten ist ${ACTION_LABEL[answer]} etwas besser als ${ACTION_LABEL[cell]} aus der Tabelle.`;
+    // Not what the chart says: a count-based deviation.
     const count = tc !== undefined ? ` (TC ${tc > 0 ? "+" : ""}${tc})` : "";
     return `Wegen des Zählstands${count} ist hier ${ACTION_LABEL[answer]} besser. Ohne Zählen wäre es ${ACTION_LABEL[cell]}.`;
   }

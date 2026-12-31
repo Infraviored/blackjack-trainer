@@ -263,10 +263,10 @@ export default function Trainer() {
     return () => clearInterval(id);
   }, [status]);
 
-  const clearAdvance = () => {
+  const clearAdvance = useCallback(() => {
     if (advanceTimer.current) clearTimeout(advanceTimer.current);
     advanceTimer.current = null;
-  };
+  }, []);
 
   const sessionLimitMs = s.sessionMode === "timed" ? s.sessionMinutes * 60_000 : 0;
   // Placing chips takes longer than a play decision, so bets get extra time.
@@ -308,7 +308,7 @@ export default function Trainer() {
         return next;
       });
     }
-  }, [practised, settings, status]);
+  }, [practised, settings, status, clearAdvance]);
 
   const nextQuestion = useCallback(() => {
     clearAdvance();
@@ -337,7 +337,7 @@ export default function Trainer() {
       setError(String((err as Error).message));
       setStatus("home");
     }
-  }, []);
+  }, [clearAdvance]);
 
   const start = useCallback(
     (override?: Settings) => {
@@ -377,7 +377,7 @@ export default function Trainer() {
     clearAdvance();
     pausedAt.current = performance.now();
     setStatus("paused");
-  }, [status]);
+  }, [status, clearAdvance]);
 
   const resume = useCallback(() => {
     if (status !== "paused") return;
@@ -385,9 +385,10 @@ export default function Trainer() {
     sessionStart.current += d;
     qStart.current += d;
     setStatus("running");
-    // A correction stays up until it has been read.
-    if (phase === "feedback" && !(feedback && !feedback.ok && settings.pauseOnMistake)) nextQuestionRef.current();
-  }, [status, phase, feedback, settings.pauseOnMistake]);
+    // A correction stays up until it has been read (play corrections always wait for confirmation).
+    const held = feedback && !feedback.ok && (settings.pauseOnMistake || (q?.kind === "play" && !q.watch));
+    if (phase === "feedback" && !held) nextQuestionRef.current();
+  }, [status, phase, feedback, q, settings.pauseOnMistake]);
 
   const advance = useCallback(() => {
     // Mid-hand: the next decision in the same hand comes before anything else.
@@ -404,7 +405,7 @@ export default function Trainer() {
     const st = statsRef.current;
     if ((s.sessionMode === "questions" && st.total >= s.sessionQuestions) || (bankroll && st.bank < s.unit)) finish();
     else nextQuestion();
-  }, [s.sessionMode, s.sessionQuestions, s.unit, bankroll, finish, nextQuestion]);
+  }, [s.sessionMode, s.sessionQuestions, s.unit, bankroll, finish, nextQuestion, clearAdvance]);
 
   useEffect(() => {
     nextQuestionRef.current = advance;
@@ -500,7 +501,8 @@ export default function Trainer() {
       // The tray is marked up afterwards, which is worth a look, so give it a moment.
       const reveals = q.kind === "number" && !!q.tray;
       const base = reveals ? Math.max(1400, s.autoAdvanceMs) : s.autoAdvanceMs;
-      const delay = ok ? base : s.pauseOnMistake ? -1 : Math.max(1500, base);
+      const heldPlay = q.kind === "play" && !q.watch && !ok;
+      const delay = ok ? base : heldPlay || s.pauseOnMistake ? -1 : Math.max(1500, base);
       if (delay >= 0) advanceTimer.current = setTimeout(advance, delay);
     },
     [q, phase, status, s, bankroll, advance],
@@ -826,7 +828,7 @@ export default function Trainer() {
                 />
               )}
               {feedback && status === "running" && !feedback.watch && !playQ && (
-                <Verdict key={`${q.id}:${stats.total}`} ok={feedback.ok} party={feedback.ok && stats.streak > 0 && stats.streak % 5 === 0}>
+                <Verdict key={`${q.id}:${stats.total}`} party={feedback.ok && stats.streak > 0 && stats.streak % 5 === 0}>
                   <span className={`stamped rounded border-[0.16rem] border-current px-2.5 py-0.5 text-2xl leading-tight ${feedback.ok ? "text-pos" : "text-neg"}`}>
                     {feedback.ok ? (bankroll ? "Correct" : `+${feedback.points}`) : correctLabel(q)}
                   </span>
@@ -978,7 +980,7 @@ export default function Trainer() {
 // ---------------------------------------------------------------------------
 
 /** The marked answer, with a jingle for every fifth in a row. */
-function Verdict({ party, children }: { ok: boolean; party: boolean; children: ReactNode }) {
+function Verdict({ party, children }: { party: boolean; children: ReactNode }) {
   useEffect(() => {
     if (party) sfx.play("win");
   }, [party]);
@@ -2029,5 +2031,5 @@ function Summary({
   );
 }
 
-/** What the session was, for the top of the receipt. */
+/** What the session was, for the top of the summary. */
 const practisedLine = (s: Settings) => (s.sessionType === "training" ? "Training" : EXERCISES.find((e) => e.id === s.exercise)!.label);

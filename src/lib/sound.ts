@@ -3,8 +3,8 @@
  *
  * It all sounds like paper. Paper noise isn't a smooth hiss: it's hundreds of tiny snaps as fibres and creases
  * let go, so the raw material is a "crackle" buffer (random impulses, each ringing for a moment) mixed with soft
- * air. Filtering, speeding up and shaping the two gives slides, flips, tears and crumples. The tunes are a
- * punched-paper music box.
+ * air. Filtering, speeding up and shaping the two gives slides, flips and crumples. The tunes are a
+ * music box.
  */
 
 export type SoundName =

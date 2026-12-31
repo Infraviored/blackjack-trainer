@@ -84,7 +84,8 @@ export function bestPlay(hand: Card[], up: number, r: Rules, tc: number, allowed
  */
 export function closePlays(hand: Card[], up: number, r: Rules, tc: number, allowed: Action[], best: Action, leeway: number): { a: Action; gap: number }[] {
   if (leeway <= 0) return [];
-  const evs = evsFor(hand, up, r, tc);
+  const row = chartHand(hand, { canDouble: allowed.includes("D"), canSplit: allowed.includes("P"), canSurrender: allowed.includes("R") });
+  const evs = evsFor(row, up, r, tc);
   const top = evs[best];
   if (top === undefined) return [];
   return allowed
@@ -96,7 +97,7 @@ export function closePlays(hand: Card[], up: number, r: Rules, tc: number, allow
  * The hand that stands for this one's row on the chart. A few hands (10,2 against a 4) have a slightly
  * better play for their exact cards than their total has; basic strategy goes by the row, so marking does too.
  */
-function chartHand(hand: Card[], allowed: Allowed): Card[] {
+export function chartHand(hand: Card[], allowed: Allowed): Card[] {
   if (allowed.canSplit && isPair(hand)) return hand;
   const { total, soft } = handTotal(hand);
   if (soft) return total >= 13 && total <= 20 ? [1, total - 11].map(cardOfValue) : hand;
