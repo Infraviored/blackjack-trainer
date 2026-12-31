@@ -183,6 +183,11 @@ export default function Trainer() {
   } | null>(
     null,
   );
+  // Every play decision of this session as it was marked, and the one being looked at or played again.
+  // The live game waits underneath, untouched.
+  const [past, setPast] = useState<{ q: PlayQ; ok: boolean; given: Action | null; money?: number; outcome?: Outcome }[]>([]);
+  const [look, setLook] = useState<{ at: number; mode: "seen" | "again" | "practice"; given: Action | null } | null>(null);
+  const lookStart = useRef(0);
   const [flashIdx, setFlashIdx] = useState(0);
   const [inputs, setInputs] = useState<[string, string]>(["", ""]);
   /** chips (in dollars) placed on the betting circle for the current bet */
@@ -277,6 +282,7 @@ export default function Trainer() {
 
   const finish = useCallback(() => {
     clearAdvance();
+    setLook(null);
     const st = statsRef.current;
     const end = performance.now();
     endAt.current = status === "paused" ? pausedAt.current : end;
@@ -352,6 +358,8 @@ export default function Trainer() {
       pendingRef.current = null;
       statsRef.current = emptyStats(cfg.bankroll);
       setStats(statsRef.current);
+      setPast([]);
+      setLook(null);
       sessionStart.current = performance.now();
       setElapsed(0);
       setDecisionLeft(null);
@@ -376,8 +384,12 @@ export default function Trainer() {
     if (status !== "running") return;
     clearAdvance();
     pausedAt.current = performance.now();
+    if (look) {
+      qStart.current += pausedAt.current - lookStart.current;
+      setLook(null);
+    }
     setStatus("paused");
-  }, [status, clearAdvance]);
+  }, [status, look, clearAdvance]);
 
   const resume = useCallback(() => {
     if (status !== "paused") return;
@@ -407,6 +419,28 @@ export default function Trainer() {
     else nextQuestion();
   }, [s.sessionMode, s.sessionQuestions, s.unit, bankroll, finish, nextQuestion, clearAdvance]);
 
+  /** Puts an earlier play on the table, as it was marked or to decide again. */
+  const openLook = (at: number, mode: "seen" | "again") => {
+    clearAdvance();
+    if (!look) lookStart.current = performance.now();
+    setLook({ at, mode, given: past[at].given });
+  };
+  /** Back to the live game: to the open question, or on from a play that was already marked. */
+  const closeLook = useCallback(() => {
+    qStart.current += performance.now() - lookStart.current;
+    setLook(null);
+    // A correction further on hasn't been put away yet, so that one comes back.
+    if (phase === "feedback" && (feedback?.ok || look?.at === past.length - 1)) advance();
+  }, [phase, feedback, look, past, advance]);
+  const answerAgain = useCallback(
+    (a: Action) => {
+      if (look?.mode !== "again") return;
+      sfx.play(checkAnswer(past[look.at].q, a) ? "correct" : "wrong");
+      setLook({ ...look, mode: "practice", given: a });
+    },
+    [look, past],
+  );
+
   useEffect(() => {
     nextQuestionRef.current = advance;
     statsRef.current = stats;
@@ -432,7 +466,7 @@ export default function Trainer() {
 
   const submit = useCallback(
     (a: Answer | null) => {
-      if (!q || phase !== "answer" || status !== "running") return;
+      if (!q || look || phase !== "answer" || status !== "running") return;
       const rt = Math.max(0, performance.now() - qStart.current);
       const ok = a !== null && checkAnswer(q, a);
       const prev = statsRef.current;
@@ -494,6 +528,7 @@ export default function Trainer() {
       setStats(next);
       const close = near && q.kind === "play" ? `Close call: ${ACTION_LABEL[q.answer]} is best by ${near.gap.toFixed(3)}u` : undefined;
       setFeedback({ ok, given: answerLabel(q, a), timeout: a === null, points, money, outcome, close });
+      if (q.kind === "play") setPast((p) => [...p, { q, ok, given: a as Action | null, money, outcome }]);
       if (q.kind === "bet" && a !== null && a !== 0) sfx.play("chips");
       sfx.play(ok ? "correct" : "wrong", q.kind === "bet" ? 120 : 0);
       setPhase("feedback");
@@ -506,7 +541,7 @@ export default function Trainer() {
       const delay = ok ? (pendingRef.current ? Math.min(500, base) : base) : heldPlay || s.pauseOnMistake ? -1 : Math.max(1500, base);
       if (delay >= 0) advanceTimer.current = setTimeout(advance, delay);
     },
-    [q, phase, status, s, bankroll, advance],
+    [q, look, phase, status, s, bankroll, advance],
   );
 
   // ---- betting with chips ----
@@ -569,6 +604,7 @@ export default function Trainer() {
         finish();
         return;
       }
+      if (look) return;
       if (s.decisionLimit > 0 && timed) {
         const left = limitMs - (t - qStart.current);
         setDecisionLeft(left);
@@ -617,6 +653,7 @@ export default function Trainer() {
           setShowCharts(false);
           resume();
         }
+        else if (look) closeLook();
         else if (status === "running") pause();
         else if (status === "paused") resume();
         return;
@@ -654,6 +691,16 @@ export default function Trainer() {
         return;
       }
       if (!q) return;
+      if (look) {
+        if (look.mode === "again") {
+          const a = (Object.keys(ACTION_KEYS) as Action[]).find((x) => ACTION_KEYS[x] === e.key.toUpperCase());
+          if (a && past[look.at].q.allowed.includes(a)) answerAgain(a);
+        } else if (e.key === " " || e.key === "Enter") {
+          e.preventDefault();
+          closeLook();
+        }
+        return;
+      }
       if (phase === "feedback") {
         if (e.key === " " || e.key === "Enter") {
           e.preventDefault();
@@ -686,7 +733,7 @@ export default function Trainer() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [status, phase, q, showSettings, showCharts, showBetPicker, pause, resume, start, requestStart, advance, submit, s.unit]);
+  }, [status, phase, q, showSettings, showCharts, showBetPicker, pause, resume, start, requestStart, advance, submit, s.unit, look, past, closeLook, answerAgain]);
 
   // Everything is sized in rem, so the root font size scales the whole interface (see globals.css).
   useEffect(() => {
@@ -697,17 +744,32 @@ export default function Trainer() {
   const accuracy = stats.total ? Math.round((stats.correct / stats.total) * 100) : 0;
 
   // A play decision gets the chart bar, and once answered its own kind of feedback.
-  const playQ = q?.kind === "play" && !q.watch ? q : null;
-  const marked = playQ && phase === "feedback" && feedback && !feedback.watch ? feedback : null;
-  const given = playQ?.allowed.find((a) => ACTION_LABEL[a] === marked?.given) ?? null;
+  const seen = look && past[look.at];
+  const livePlay = q?.kind === "play" && !q.watch ? q : null;
+  const playQ = seen ? seen.q : livePlay;
+  const shownQ = seen ? seen.q : q;
+  const shownPhase: Phase = look ? (look.mode === "again" ? "answer" : "feedback") : phase;
+  const marked: { ok: boolean; money?: number; outcome?: Outcome } | null =
+    look && seen
+      ? look.mode === "again"
+        ? null
+        : look.mode === "seen"
+          ? seen
+          : { ok: look.given !== null && checkAnswer(seen.q, look.given) }
+      : livePlay && phase === "feedback" && feedback && !feedback.watch
+        ? feedback
+        : null;
+  const given = look ? look.given : (livePlay?.allowed.find((a) => ACTION_LABEL[a] === feedback?.given) ?? null);
+  // A play just marked right moves on by itself, so "the one before" is that one; a correction is on the table already.
+  const before = look ? look.at - 1 : past.length - (livePlay && phase === "feedback" && !feedback?.ok ? 2 : 1);
   const wrongPlay = !!marked && !marked.ok;
 
-  const look = { fourColor: s.fourColor, back: s.cardBack, pattern: s.backPattern, face: s.cardFace };
+  const cardLook = { fourColor: s.fourColor, back: s.cardBack, pattern: s.backPattern, face: s.cardFace };
 
   if (!loaded) return <main className="min-h-dvh" />;
 
   return (
-    <CardLookContext.Provider value={look}>
+    <CardLookContext.Provider value={cardLook}>
     <main
       // Home and a session fill the window exactly; every other screen can scroll.
       className={`safe-area bg-felt relative flex flex-col text-ink ${status === "home" || status === "running" || status === "paused" ? "h-dvh overflow-hidden" : "min-h-dvh"}`}
@@ -759,14 +821,14 @@ export default function Trainer() {
             }}
             onToggleSound={() => setSettings(toggleMute)}
           />
-          {s.decisionLimit > 0 && <TimeLimit left={timed ? decisionLeft : null} limit={limitMs} rang={phase === "feedback" && !!feedback?.timeout} />}
+          {s.decisionLimit > 0 && <TimeLimit left={timed && !look ? decisionLeft : null} limit={limitMs} rang={phase === "feedback" && !!feedback?.timeout} />}
 
           {/* A tap anywhere on the table moves on from a right answer without waiting. */}
           <div
             className="stage relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4"
-            data-play={playQ ? (wrongPlay && !chartOpen ? "strip" : "zone") : undefined}
+            data-play={playQ ? (wrongPlay && !chartOpen ? "strip" : wrongPlay || (look && marked) ? "held" : look ? "again" : "zone") : undefined}
             onClick={(e) => {
-              if (phase === "feedback" && status === "running" && feedback?.ok && !(e.target as Element).closest("button, input, label")) advance();
+              if (!look && phase === "feedback" && status === "running" && feedback?.ok && !(e.target as Element).closest("button, input, label")) advance();
             }}
           >
           {discards && status !== "paused" && (
@@ -784,20 +846,20 @@ export default function Trainer() {
               </button>
             ) : (
               <QuestionView
-                key={q.id}
-                q={q}
+                key={look ? `look:${look.at}:${look.mode}` : q.id}
+                q={shownQ ?? q}
                 s={s}
-                phase={phase}
+                phase={shownPhase}
                 flashIdx={flashIdx}
                 inputs={inputs}
                 setInputs={setInputs}
                 input1={input1}
                 input2={input2}
-                onAnswer={submit}
+                onAnswer={look ? (a) => answerAgain(a as Action) : submit}
                 onSubmitNumbers={submitNumbers}
                 tray={discards ? <FlatTray tray={discards} decks={decksOf(s)} /> : null}
-                outcome={phase === "feedback" ? feedback?.outcome : undefined}
-                wrong={phase === "feedback" && feedback?.ok === false}
+                outcome={look ? marked?.outcome : phase === "feedback" ? feedback?.outcome : undefined}
+                wrong={look ? wrongPlay : phase === "feedback" && feedback?.ok === false}
                 bet={{
                   placed,
                   lastUnits: stats.units,
@@ -808,7 +870,7 @@ export default function Trainer() {
               />
             )}
 
-            <div data-slot="feedback" className={`flex max-w-xl flex-col items-center text-center ${playQ ? "w-full" : "min-h-[5.25rem]"} ${playQ && !marked && !q.notice ? "hidden" : ""}`}>
+            <div data-slot="feedback" className={`flex max-w-xl flex-col items-center text-center ${playQ ? "w-full" : "min-h-[5.25rem]"} ${playQ && !marked && !look && !q.notice ? "hidden" : ""}`}>
               {feedback && status === "running" && feedback.watch && bankroll && !!feedback.money && (
                 <div className={`paper px-3 py-1 font-pencil text-xl leading-none ${feedback.money > 0 ? "text-pos" : "text-neg"}`}>{fmtMoney(feedback.money, true)}</div>
               )}
@@ -817,9 +879,14 @@ export default function Trainer() {
                   Next <kbd className="ml-1 border border-ink/45 px-1 font-sans font-normal pointer-coarse:hidden">Space</kbd>
                 </button>
               )}
+              {look?.mode === "again" && (
+                <button onClick={closeLook} className="paper paper-button min-h-11 px-4 text-sm">
+                  Übung, zählt nicht. <span className="font-bold underline underline-offset-2">Zum Spiel</span>
+                </button>
+              )}
               {marked && playQ && status === "running" && (
                 <PlayFeedback
-                  key={`${playQ.id}:${stats.total}`}
+                  key={`${playQ.id}:${stats.total}:${look?.mode}`}
                   q={playQ}
                   rules={rulesOf(s)}
                   ok={marked.ok}
@@ -827,8 +894,10 @@ export default function Trainer() {
                   money={bankroll && marked.money !== undefined && (marked.money !== 0 || marked.outcome) ? fmtMoney(marked.money, true) : undefined}
                   outcome={marked.outcome}
                   chartOpen={chartOpen}
+                  look={look ? (look.mode === "seen" ? "seen" : "practice") : undefined}
                   onHold={clearAdvance}
-                  onNext={advance}
+                  onNext={look ? closeLook : advance}
+                  onAgain={() => openLook(look ? look.at : past.length - 1, "again")}
                 />
               )}
               {feedback && status === "running" && !feedback.watch && !playQ && (
@@ -850,7 +919,7 @@ export default function Trainer() {
                   )}
                 </Verdict>
               )}
-              {q.notice && phase !== "feedback" && <div className="paper px-3 py-1 text-sm [--sheet:var(--color-cut-orange)]">{q.notice}</div>}
+              {q.notice && !look && phase !== "feedback" && <div className="paper px-3 py-1 text-sm [--sheet:var(--color-cut-orange)]">{q.notice}</div>}
             </div>
           </div>
           </div>
@@ -870,10 +939,12 @@ export default function Trainer() {
               hand={askedHand(playQ)}
               up={upValue(playQ.dealer)}
               allowed={playQ.allowed}
-              wrong={wrongPlay}
+              // An explanation or a hand played again needs the room.
+              wrong={wrongPlay || !!look}
               open={chartOpen}
               onToggle={toggleChart}
               keys={!showSettings && !showCharts && !showBetPicker}
+              onBack={before >= 0 && status === "running" ? () => openLook(before, "seen") : undefined}
               onEnd={finish}
             />
           )}

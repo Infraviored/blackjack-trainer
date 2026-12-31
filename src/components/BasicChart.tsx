@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronUp } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ChartRow, ChartSection, SectionId, UPS, WEAK, bars, basicChart, chartKey, sectionOf } from "@/lib/basicChart";
 import { PLAY_COLOR } from "@/lib/palette";
@@ -142,7 +142,9 @@ function Section({ section, hit, tips }: { section: ChartSection; hit?: Hit; tip
           ))}
         </ul>
       )}
-      <Head up={hit?.up} />
+      <div data-head className="sticky top-0 z-10 bg-sheet">
+        <Head up={hit?.up} />
+      </div>
       <div className="flex flex-col gap-0.5 pt-0.5">
         {section.rows.map((r) => (
           <Row key={r.label} row={r} up={upOf(r.keys, hit)} />
@@ -185,6 +187,7 @@ export function ChartDock({
   open,
   onToggle,
   keys,
+  onBack,
   onEnd,
 }: {
   rules: Rules;
@@ -198,6 +201,8 @@ export function ChartDock({
   onToggle: () => void;
   /** whether the keyboard shortcut is live (no dialog on top) */
   keys: boolean;
+  /** shows the play before; missing when there is none */
+  onBack?: () => void;
   onEnd: () => void;
 }) {
   const [picked, setPicked] = useState<{ at: string; tab: SectionId } | null>(null);
@@ -213,7 +218,8 @@ export function ChartDock({
     const el = cell?.closest("[data-scroll]");
     if (!el || !cell) return;
     const [a, b] = [cell.getBoundingClientRect(), el.getBoundingClientRect()];
-    el.scrollTop += Math.max(0, a.bottom - b.bottom + 4) - Math.max(0, b.top - a.top + 4);
+    const head = [...el.querySelectorAll<HTMLElement>("[data-head]")].find((h) => h.offsetParent)?.offsetHeight ?? 0;
+    el.scrollTop += Math.max(0, a.bottom - b.bottom + 4) - Math.max(0, b.top + head - a.top + 4);
   }, [id, up, key, wrong, open, tab]);
 
   useEffect(() => {
@@ -230,7 +236,10 @@ export function ChartDock({
   return (
     <div ref={box} className={`relative z-20 shrink-0 border-t-2 border-ink bg-sheet text-ink ${open ? "wide:flex wide:w-[54%] wide:flex-col wide:border-l-2 wide:border-t-0" : ""}`}>
       <div className="flex items-stretch">
-        <button onClick={onToggle} aria-expanded={open} aria-controls="basic-chart" className="flex min-h-11 flex-1 items-center justify-center gap-2 pl-20 text-sm font-bold">
+        <button onClick={onBack} disabled={!onBack} className="flex min-h-11 w-20 items-center justify-center gap-0.5 border-r border-ink/25 px-1 text-xs font-bold leading-tight disabled:opacity-35">
+          <ChevronLeft size="1.125rem" className="shrink-0" /> Voriger Zug
+        </button>
+        <button onClick={onToggle} aria-expanded={open} aria-controls="basic-chart" className="flex min-h-11 flex-1 items-center justify-center gap-2 text-sm font-bold">
           Basic-Tabelle
           {open ? <ChevronDown size="1.125rem" /> : <ChevronUp size="1.125rem" />}
           <kbd className="border border-ink/45 px-1 font-sans text-[0.625rem] font-normal pointer-coarse:hidden">B</kbd>
@@ -246,7 +255,7 @@ export function ChartDock({
           id="basic-chart"
           data-scroll
           className={`overflow-y-auto overscroll-contain border-t border-ink/25 px-2 pb-2 pt-1 wide:hidden lg:max-h-[56dvh] ${
-            wrong ? "max-h-[max(11rem,min(52dvh,calc(100dvh-35rem)))]" : "max-h-[max(10rem,min(52dvh,calc(100dvh-32.5rem)))]"
+            wrong ? "max-h-[max(8.25rem,min(52dvh,calc(100dvh-39rem)))]" : "max-h-[max(10rem,min(52dvh,calc(100dvh-32.5rem)))]"
           }`}
         >
           {/* A correction has picked the tab already, and needs the room. */}

@@ -182,8 +182,14 @@ html {
 .stage[data-play] .table-cards {
   --chrome: calc(16rem + var(--bet) * 2rem + var(--extra) * 0.75rem);
 }
+.stage[data-play="again"] .table-cards {
+  --chrome: calc(19.75rem + var(--bet) * 2rem + var(--extra) * 0.75rem);
+}
+.stage[data-play="held"] .table-cards {
+  --chrome: calc(21.5rem + var(--bet) * 2rem + var(--extra) * 0.75rem);
+}
 .stage[data-play="strip"] .table-cards {
-  --chrome: calc(25rem + var(--bet) * 2rem + var(--extra) * 0.75rem);
+  --chrome: calc(28.5rem + var(--bet) * 2rem + var(--extra) * 0.75rem);
 }
 @container stage (max-height: 30rem) and (min-width: 28rem) {
   .stage[data-play] .table-cards {
