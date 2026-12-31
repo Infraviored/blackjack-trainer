@@ -1,6 +1,7 @@
 "use client";
 
 import { ReactNode, RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { Answer, Category, Engine, NumberQ, Outcome, PlayQ, PlaySteps, Question, Recall, RecallQ, checkAnswer, fmtDecks, fmtRecall, fmtSigned } from "@/lib/engine";
 import { sfx } from "@/lib/sound";
@@ -61,6 +62,7 @@ import { LimitRow, OptionGrid, OptionRow, SessionRow, SystemRow } from "./homeRo
 import { SettingsPanel } from "./SettingsPanel";
 import { ScaleConfirm } from "./ScaleConfirm";
 import { UpdateNotice } from "./UpdateNotice";
+import { FreshPage } from "./FreshPage";
 import { Chip, Segmented, picked } from "./controls";
 import { ChartDock, useChartOpen } from "./BasicChart";
 import { askedHand } from "@/lib/basicChart";
@@ -711,6 +713,13 @@ export default function Trainer() {
       className={`safe-area bg-felt relative flex flex-col text-ink ${status === "home" || status === "running" || status === "paused" ? "h-dvh overflow-hidden" : "min-h-dvh"}`}
       style={{ ...feltVars(s.felt), ...playVars(s.playColors) } as React.CSSProperties}
     >
+      <FreshPage
+        idle={status === "home" && !showSettings && !showCharts && !showBetPicker}
+        onBeforeReload={() => {
+          // Flushed, so the session is in the history before the page goes.
+          if (status === "running" || status === "paused") flushSync(finish);
+        }}
+      />
       {status === "home" && (
         <Home
           s={s}
@@ -1060,7 +1069,7 @@ function Hud({
                 <span className="text-ink/75" title="Expected value given up by your plays, in betting units">
                   <span className="hidden @md:inline">EV lost</span><span className="@md:hidden">−</span> {fmtUnits(stats.evLost)}
                 </span>
-                <span className="text-ink/75" title="EV given up per hand decided">
+                <span className="hidden text-ink/75 @md:inline" title="EV given up per hand decided">
                   {fmtUnits(stats.decisions ? stats.evLost / stats.decisions : 0)}/hand
                 </span>
               </>
