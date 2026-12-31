@@ -13,7 +13,9 @@ const OPEN_KEY = "bj-basic-chart-open";
 export function useChartOpen() {
   const [open, setOpen] = useState(() => {
     try {
-      return localStorage.getItem(OPEN_KEY) === "1";
+      const saved = localStorage.getItem(OPEN_KEY);
+      // Beside the table it's in nobody's way, so there it starts open.
+      return saved ? saved === "1" : matchMedia("(min-width: 40rem) and (min-height: 30rem) and (min-aspect-ratio: 1/1)").matches;
     } catch {
       return false;
     }
@@ -28,21 +30,21 @@ export function useChartOpen() {
 }
 
 /** Label column, five weak upcards, a gap, five strong ones. */
-const COLUMNS = "grid grid-cols-[4.25rem_repeat(5,minmax(0,1fr))_0.625rem_repeat(5,minmax(0,1fr))] items-stretch";
+const COLUMNS = "grid grid-cols-[var(--lab,4.25rem)_repeat(5,minmax(0,1fr))_0.625rem_repeat(5,minmax(0,1fr))] items-stretch";
 const column = (i: number) => i + 2 + (i >= WEAK ? 1 : 0);
 
 /** A mark for what to do when the first choice isn't possible; without one it's Hit. */
 const MARK: Partial<Record<Code, string>> = { Ds: "*", Rs: "*", Rp: "†" };
 const lead = (c: Code) => c[0] as Action;
 
-function Head() {
+function Head({ up }: { up?: number }) {
   return (
     <div className={`${COLUMNS} gap-y-0.5 text-center font-bold leading-tight`}>
       <div className="row-span-2 self-end pr-1 text-left text-[0.6875rem]">Du ↓</div>
       <div className="col-[2/span_5] row-start-1 border-b-2 border-ink text-xs">Dealer schwach</div>
       <div className="col-[8/span_5] row-start-1 border-b-2 border-ink text-xs">Dealer stark</div>
       {UPS.map((u, i) => (
-        <div key={u} className="row-start-2 text-sm tabular-nums" style={{ gridColumnStart: column(i) }}>
+        <div key={u} className={`row-start-2 text-sm tabular-nums ${u === up ? "rounded-t bg-ink text-sheet" : ""}`} style={{ gridColumnStart: column(i) }}>
           {u === 11 ? "A" : u}
         </div>
       ))}
@@ -50,11 +52,11 @@ function Head() {
   );
 }
 
-function Row({ row, up }: { row: ChartRow; up?: number }) {
+function Row({ row, up, big }: { row: ChartRow; up?: number; big?: boolean }) {
   const at = up === undefined ? -1 : UPS.indexOf(up);
   return (
-    <div className={`${COLUMNS} h-7`} data-row={row.label}>
-      <div className={`col-start-1 row-start-1 flex items-center pr-1 text-xs font-bold leading-[0.8125rem] tabular-nums ${at >= 0 ? "bg-ink pl-1 text-sheet" : ""}`}>{row.label}</div>
+    <div className={`${COLUMNS} ${big ? "min-h-5 flex-1 leading-none" : "h-7"}`} data-row={row.label}>
+      <div className={`col-start-1 row-start-1 flex items-center pr-1 font-bold tabular-nums ${big ? "whitespace-nowrap text-[0.9375rem]" : "text-xs leading-[0.8125rem]"} ${at >= 0 ? "bg-ink pl-1 text-sheet" : ""}`}>{row.label}</div>
       {/* A marked cell is cut out of its bar, so no word ends up under the frame. */}
       {bars(row.codes)
         .flatMap(({ code, from, span }) =>
@@ -74,7 +76,7 @@ function Row({ row, up }: { row: ChartRow; up?: number }) {
               key={from}
               data-hit={from === at ? up : undefined}
               className={`row-start-1 flex items-center justify-center overflow-hidden rounded-[0.25rem] font-bold ${
-                from === at ? "-my-0.5 border-[0.1875rem] border-ink text-sm font-black ring-2 ring-white" : "mx-px border border-ink/50 text-[0.8125rem]"
+                from === at ? "-my-0.5 border-[0.1875rem] border-ink text-sm font-black ring-2 ring-white" : `mx-px border border-ink/50 ${big ? "text-[0.9375rem]" : "text-[0.8125rem]"}`
               } ${PLAY_COLOR[lead(code)]}`}
               style={{ gridColumn: `${column(from)} / span ${span}` }}
             >
@@ -107,7 +109,7 @@ function Legend({ rows }: { rows: ChartRow[] }) {
 
 const upOf = (keys: string[], hit?: Hit) => (hit && keys.includes(hit.key) ? hit.up : undefined);
 
-/** A cell to point out, after a wrong play. */
+/** The cell to point out: the hand on the table against the dealer's card. */
 interface Hit {
   key: string;
   up: number;
@@ -122,7 +124,7 @@ export function ChartStrip({ rules, hand, up, allowed }: { rules: Rules; hand: C
   if (!row) return null;
   return (
     <div className="w-full text-left" data-testid="chart-strip">
-      <Head />
+      <Head up={up} />
       <Row row={row} up={up} />
       <Legend rows={[row]} />
     </div>
@@ -140,7 +142,7 @@ function Section({ section, hit, tips }: { section: ChartSection; hit?: Hit; tip
           ))}
         </ul>
       )}
-      <Head />
+      <Head up={hit?.up} />
       <div className="flex flex-col gap-0.5 pt-0.5">
         {section.rows.map((r) => (
           <Row key={r.label} row={r} up={upOf(r.keys, hit)} />
@@ -151,9 +153,27 @@ function Section({ section, hit, tips }: { section: ChartSection; hit?: Hit; tip
   );
 }
 
+/** Every section at once under one set of dealer cards, as tall as the window: nothing to pick, nothing to scroll. */
+function WholeChart({ sections, now, hit }: { sections: ChartSection[]; now: SectionId; hit?: Hit }) {
+  return (
+    <div data-scroll className="hidden min-h-0 flex-1 flex-col overflow-y-auto border-t border-ink/25 px-2 pb-1.5 pt-1 [--lab:6.25rem] wide:flex">
+      <Head up={hit?.up} />
+      {sections.map((s) => (
+        <div key={s.id} className="flex flex-col gap-0.5" style={{ flex: `${s.rows.length} 0 auto` }}>
+          <div className={`mt-1 px-1 text-sm font-bold leading-tight ${s.id === now ? "bg-ink text-sheet" : "bg-ink/10"}`}>{s.title}</div>
+          {s.rows.map((r) => (
+            <Row key={r.label} row={r} up={upOf(r.keys, hit)} big />
+          ))}
+        </div>
+      ))}
+      <Legend rows={sections.flatMap((s) => s.rows)} />
+    </div>
+  );
+}
+
 /**
  * The bar along the bottom of the session screen, and the chart that folds out above the bottom edge from it.
- * Nothing on the chart points at the hand being decided; only `wrong`, set afterwards, marks a cell.
+ * The hand on the table is always marked, and scrolled to where the chart is taller than its window.
  */
 export function ChartDock({
   rules,
@@ -184,17 +204,17 @@ export function ChartDock({
   const at = `${id}:${wrong}`;
   const tab = picked?.at === at ? picked.tab : sectionOf(hand, allowed);
   const key = chartKey(hand, allowed);
-  const hit = wrong && key !== null ? { key, up } : undefined;
+  const hit = key !== null ? { key, up } : undefined;
 
   // Where the chart is too tall for the screen, bring the marked cell into its window (and nothing else).
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const el = box.current;
-    const cell = [...(el?.querySelectorAll<HTMLElement>("[data-hit]") ?? [])].find((c) => c.offsetParent);
+    const cell = [...(box.current?.querySelectorAll<HTMLElement>("[data-hit]") ?? [])].find((c) => c.offsetParent);
+    const el = cell?.closest("[data-scroll]");
     if (!el || !cell) return;
     const [a, b] = [cell.getBoundingClientRect(), el.getBoundingClientRect()];
     el.scrollTop += Math.max(0, a.bottom - b.bottom + 4) - Math.max(0, b.top - a.top + 4);
-  }, [wrong, open, tab]);
+  }, [id, up, key, wrong, open, tab]);
 
   useEffect(() => {
     if (!keys) return;
@@ -208,7 +228,7 @@ export function ChartDock({
   });
 
   return (
-    <div className="relative z-20 shrink-0 border-t-2 border-ink bg-sheet text-ink">
+    <div ref={box} className={`relative z-20 shrink-0 border-t-2 border-ink bg-sheet text-ink ${open ? "wide:flex wide:w-[54%] wide:flex-col wide:border-l-2 wide:border-t-0" : ""}`}>
       <div className="flex items-stretch">
         <button onClick={onToggle} aria-expanded={open} aria-controls="basic-chart" className="flex min-h-11 flex-1 items-center justify-center gap-2 pl-20 text-sm font-bold">
           Basic-Tabelle
@@ -219,13 +239,14 @@ export function ChartDock({
           End session
         </button>
       </div>
+      {open && <WholeChart sections={basicChart(rules)} now={sectionOf(hand, allowed)} hit={hit} />}
       {open && (
         // Never so tall that the cards and buttons above it lose their room; a correction needs more of it.
         <div
           id="basic-chart"
-          ref={box}
-          className={`overflow-y-auto overscroll-contain border-t border-ink/25 px-2 pb-2 pt-1 lg:max-h-[56dvh] ${
-            wrong ? "max-h-[max(11rem,min(52dvh,calc(100dvh-35rem)))]" : "max-h-[max(12rem,min(52dvh,calc(100dvh-29.5rem)))]"
+          data-scroll
+          className={`overflow-y-auto overscroll-contain border-t border-ink/25 px-2 pb-2 pt-1 wide:hidden lg:max-h-[56dvh] ${
+            wrong ? "max-h-[max(11rem,min(52dvh,calc(100dvh-35rem)))]" : "max-h-[max(10rem,min(52dvh,calc(100dvh-32.5rem)))]"
           }`}
         >
           {/* A correction has picked the tab already, and needs the room. */}

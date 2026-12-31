@@ -127,6 +127,13 @@ html {
   }
 }
 
+/* A window wider than tall (car screen, laptop): the chart stands beside the table instead of under it. */
+@custom-variant wide {
+  @media (min-width: 40rem) and (min-height: 30rem) and (min-aspect-ratio: 1/1) {
+    @slot;
+  }
+}
+
 .stage {
   container: stage / size;
 }
@@ -168,6 +175,19 @@ html {
   .table-cards {
     --chrome: calc(8rem + var(--bet) * 3.75rem + var(--extra) * 0.75rem);
     --side: 15rem;
+  }
+}
+
+/* Play decisions: the buttons and what follows them share one zone of fixed height, so nothing jumps. */
+.stage[data-play] .table-cards {
+  --chrome: calc(16rem + var(--bet) * 2rem + var(--extra) * 0.75rem);
+}
+.stage[data-play="strip"] .table-cards {
+  --chrome: calc(25rem + var(--bet) * 2rem + var(--extra) * 0.75rem);
+}
+@container stage (max-height: 30rem) and (min-width: 28rem) {
+  .stage[data-play] .table-cards {
+    --chrome: calc(5rem + var(--bet) * 2rem + var(--extra) * 0.75rem);
   }
 }
 

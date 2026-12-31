@@ -173,7 +173,7 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  v: 8,
+  v: 9,
   sessionType: "training",
   train: { strategy: true, deviations: false, count: false, bet: false },
   exercise: "flash",
@@ -235,7 +235,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sessionQuestions: 50,
   showClock: true,
 
-  autoAdvanceMs: 350,
+  autoAdvanceMs: 1500,
   pauseOnMistake: true,
   showExplanations: true,
   keyHints: true,
@@ -531,6 +531,11 @@ export function loadSettings(): Settings {
       Object.assign(s, { music: false, ambience: false, autoAdvanceMs: 350, leewayU: 0 });
       delete s.animations;
       s.v = 8;
+    }
+    // Long enough to see whether it was right and how the round ended; a tap skips it.
+    if (s.v < 9) {
+      if (s.autoAdvanceMs === 350) s.autoAdvanceMs = 1500;
+      s.v = 9;
     }
     // Cards size themselves to the window now, so there's no card size to pick.
     delete s.cardSize;
