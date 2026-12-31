@@ -1,10 +1,8 @@
 "use client";
 
 import { Minus, Plus } from "lucide-react";
-import { ReactNode, useLayoutEffect, useRef } from "react";
-import { pressOn } from "@/lib/motion";
+import { ReactNode } from "react";
 import { sfx } from "@/lib/sound";
-import { PencilRing } from "./paper";
 
 export function Section({ title, children, note }: { title: string; children: ReactNode; note?: string }) {
   return (
@@ -28,17 +26,7 @@ export function Row({ label, hint, children }: { label: string; hint?: string; c
   );
 }
 
-/** True once the component has been on screen, so marks only animate when they're made, not when they're found. */
-function useSettled() {
-  const settled = useRef(false);
-  useLayoutEffect(() => {
-    const id = setTimeout(() => (settled.current = true), 60);
-    return () => clearTimeout(id);
-  }, []);
-  return settled;
-}
-
-/** A paper tab that slides along a slot cut in the page. */
+/** An on/off switch. */
 export function Toggle({ value, onChange, disabled }: { value: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   return (
     <button
@@ -50,12 +38,9 @@ export function Toggle({ value, onChange, disabled }: { value: boolean; onChange
         sfx.play("click");
         onChange(!value);
       }}
-      className="cutout relative h-6 w-12 rounded-[0.3rem] transition-[--hole] disabled:opacity-35"
-      style={{ "--hole": value ? "#4f9149" : "#a59d90" } as React.CSSProperties}
+      className={`h-11 w-16 rounded-lg border text-sm font-semibold disabled:opacity-35 ${value ? "border-ink bg-cut-green" : "border-ink/30 bg-ink/10"}`}
     >
-      <span className={`paper absolute -top-0.5 left-0 flex h-7 w-6 items-center justify-center font-cut text-[0.6875rem] transition-transform duration-150 ${value ? "translate-x-6 edge-2" : ""}`}>
-        {value ? "On" : "Off"}
-      </span>
+      {value ? "On" : "Off"}
     </button>
   );
 }
@@ -72,7 +57,10 @@ export function Steady({ children }: { children: ReactNode }) {
   );
 }
 
-/** Printed options with your choice circled in pencil. */
+/** The look of an option that can be picked: filled in when it is. */
+export const picked = (on: boolean) => (on ? "border-ink bg-cut-yellow font-semibold" : "border-ink/25 bg-white");
+
+/** A row of options, one of them picked. */
 export function Segmented<T extends string | number>({
   value,
   options,
@@ -83,7 +71,7 @@ export function Segmented<T extends string | number>({
   onChange: (v: T) => void;
 }) {
   return (
-    <div className="relative -left-1 flex max-w-full flex-wrap">
+    <div className="flex max-w-full flex-wrap gap-1">
       {options.map((o) => (
         <button
           key={String(o.value)}
@@ -95,12 +83,9 @@ export function Segmented<T extends string | number>({
             sfx.play("pencil");
             onChange(o.value);
           }}
-          className={`relative flex items-center justify-center whitespace-nowrap px-2.5 py-1 text-[0.8125rem] pointer-coarse:py-2 ${
-            o.value === value ? "font-semibold" : "text-ink/75 hover:text-ink hover:underline hover:decoration-dashed hover:underline-offset-4"
-          }`}
+          className={`flex min-h-11 min-w-11 items-center justify-center whitespace-nowrap rounded-lg border px-2.5 text-[0.8125rem] ${picked(o.value === value)}`}
         >
           <Steady>{o.label}</Steady>
-          <PencilRing seed={String(o.value)} on={o.value === value} />
         </button>
       ))}
     </div>
@@ -127,25 +112,22 @@ export function Stepper({
     sfx.play("click");
     onChange(clamp(v));
   };
-  const btn = "paper paper-button construction flex h-7 w-7 items-center justify-center [--sheet:var(--color-cut-yellow)]";
+  const btn = "paper paper-button flex h-11 w-11 items-center justify-center [--sheet:var(--color-cut-yellow)]";
   return (
     <div className="flex items-center gap-1">
       <button type="button" aria-label="Decrease" className={btn} onClick={() => go(value - step)}>
         <Minus size="0.8125rem" strokeWidth={3} />
       </button>
       <span className="min-w-18 whitespace-nowrap text-center font-pencil text-lg leading-none">{format ? format(value) : value}</span>
-      <button type="button" aria-label="Increase" className={`${btn} edge-3`} onClick={() => go(value + step)}>
+      <button type="button" aria-label="Increase" className={btn} onClick={() => go(value + step)}>
         <Plus size="0.8125rem" strokeWidth={3} />
       </button>
     </div>
   );
 }
 
-/** A cut-out for the page: a dashed guide until it's chosen, then a piece of coloured paper stuck over it. */
+/** An option that can be switched on and off by itself. */
 export function Chip({ active, onClick, children, title }: { active: boolean; onClick: () => void; children: ReactNode; title?: string }) {
-  const piece = useRef<HTMLSpanElement>(null);
-  const settled = useSettled();
-  useLayoutEffect(() => (active && settled.current && piece.current ? pressOn(piece.current) : undefined), [active, settled]);
   return (
     <button
       type="button"
@@ -155,16 +137,9 @@ export function Chip({ active, onClick, children, title }: { active: boolean; on
       }}
       title={title}
       aria-pressed={active}
-      className="guide relative text-sm text-ink/85 hover:border-ink hover:text-ink"
+      className={`min-h-11 min-w-11 rounded-lg border px-3 text-sm ${picked(active)}`}
     >
-      <span className={`block px-3 py-1.5 pointer-coarse:py-2 ${active ? "invisible" : ""}`}>
-        <Steady>{children}</Steady>
-      </span>
-      {active && (
-        <span ref={piece} data-piece className="paper construction absolute -inset-px flex items-center justify-center whitespace-nowrap font-semibold text-ink [--sheet:var(--color-cut-yellow)]">
-          {children}
-        </span>
-      )}
+      <Steady>{children}</Steady>
     </button>
   );
 }

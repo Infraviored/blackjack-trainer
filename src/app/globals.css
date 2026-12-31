@@ -1,7 +1,6 @@
 @import "tailwindcss";
 
-/* Besley is a Clarendon, the face of old tickets and playing cards. Londrina Solid is drawn like
-   cut-out letters. Gaegu is the pencil. */
+/* Besley for text and card faces, Londrina Solid for headings, Gaegu for figures. */
 @theme {
   --font-sans: "Besley Variable", "Rockwell", "Georgia", serif;
   --font-cut: "Londrina Solid", "Impact", sans-serif;
@@ -10,13 +9,13 @@
   --color-ink: #2b2622;
   --color-sheet: #f6f4ee;
   --color-kraft: #c9a67c;
-  /* Construction paper, from the scans but a little fresher. */
+  /* Button and highlight colours. */
   --color-cut-green: #7dbb76;
   --color-cut-red: #e57f75;
   --color-cut-yellow: #f2d35d;
   --color-cut-blue: #8fb1de;
   --color-cut-orange: #eda767;
-  /* Printing inks, for words on white paper. */
+  /* For words on white. */
   --color-pos: #2a6a35;
   --color-neg: #ad2f29;
   --color-warn: #8a5a0c;
@@ -35,6 +34,13 @@ body {
   -webkit-user-select: none;
 }
 
+/* A tap acts at once: no waiting to see whether it's a double tap, no flash of its own. */
+button {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  cursor: pointer;
+}
+
 input {
   user-select: text;
   -webkit-user-select: text;
@@ -49,233 +55,41 @@ input {
   scrollbar-color: rgb(43 38 34 / 0.35) transparent;
 }
 
-/* ---- Paper ----------------------------------------------------------------
-   Grain, cut edges and tears are drawn at start-up by lib/paper.ts and arrive
-   as custom properties. The light is always at the top left. */
-
-:root {
-  --grain: none;
-  --grain-fine: none;
-  --creases: none;
-  --ink-mask: none;
-}
-
-/* 1 when a piece is held above the table, 0 when it's lying on it. */
-@property --lift {
-  syntax: "<number>";
-  inherits: true;
-  initial-value: 0;
-}
+/* ---- Surfaces -------------------------------------------------------------
+   Flat colour, a thin border and a small radius. */
 
 @utility bg-felt {
-  background: var(--grain), var(--felt-2, #5c9659);
+  background: var(--felt-2, #5c9659);
 }
 
-/* Colour and grain for anything that keeps its own shape. */
-@utility stock {
-  background-image: var(--grain-fine);
-}
-@utility stock-rough {
-  background-image: var(--grain);
-}
-
-/* A piece of paper. The sheet is a pseudo-element so the cut edge can cast a real shadow.
-   Set --sheet for its colour, --edge for its cut. */
+/* A card or panel. Set --sheet for its colour. */
 @utility paper {
-  position: relative;
-  isolation: isolate;
-  filter: drop-shadow(0 0.03rem 0 rgb(43 30 10 / 0.35))
-    drop-shadow(calc(0.06rem + var(--lift) * 0.5rem) calc(0.14rem + var(--lift) * 1rem) calc(0.12rem + var(--lift) * 0.8rem) rgb(43 30 10 / 0.34));
-  &::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background: var(--texture, var(--grain-fine)), var(--sheet, var(--color-sheet));
-    clip-path: var(--edge, var(--cut-1));
-  }
-}
-@utility edge-2 {
-  --edge: var(--cut-2);
-}
-@utility edge-3 {
-  --edge: var(--cut-3);
-}
-@utility edge-4 {
-  --edge: var(--cut-4);
-}
-@utility construction {
-  --texture: var(--grain);
-}
-/* ---- Kinds of paper. Printed rules sit over the grain; --rule changes their colour. */
-@utility lined {
-  --texture: linear-gradient(transparent calc(100% - 0.06rem), var(--rule, rgb(62 108 176 / 0.3)) 0) 0 0.5rem / 100% 1.75rem, var(--grain-fine);
-}
-@utility lined-narrow {
-  --texture: linear-gradient(transparent calc(100% - 0.05rem), var(--rule, rgb(62 108 176 / 0.3)) 0) 0 0 / 100% 0.55rem, var(--grain-fine);
-}
-@utility squared {
-  --texture: linear-gradient(var(--rule, rgb(62 108 176 / 0.2)) 0.05rem, transparent 0) 0 0.4rem / 0.8rem 0.8rem, linear-gradient(90deg, var(--rule, rgb(62 108 176 / 0.2)) 0.05rem, transparent 0) 0.4rem 0 / 0.8rem 0.8rem, var(--grain-fine);
-}
-/* Corrugated card, with its ridges showing through. */
-@utility corrugated {
-  --texture: repeating-linear-gradient(90deg, rgb(43 30 10 / 0.16) 0 0.06rem, transparent 0.17rem 0.24rem, rgb(255 244 220 / 0.2) 0.3rem, transparent 0.38rem 0.42rem), var(--grain);
-  --sheet: var(--color-kraft);
+  background: var(--sheet, var(--color-sheet));
+  border: 1px solid rgb(0 0 0 / 0.22);
+  border-radius: 0.5rem;
 }
 
-/* A whole window of it: broad, soft ridges, with light falling from the top left. */
-.cardboard {
-  background:
-    radial-gradient(120% 120% at 20% 0%, rgb(255 244 220 / 0.2), transparent 55%, rgb(43 30 10 / 0.16)),
-    repeating-linear-gradient(90deg, rgb(43 30 10 / 0.13) 0, transparent 0.3rem 0.45rem, rgb(255 244 220 / 0.17) 0.68rem, transparent 0.9rem 1rem, rgb(43 30 10 / 0.13) 1.2rem),
-    var(--grain),
-    #bd9467;
-}
-
-/* The wire down the side of a spiral notebook, one loop to a hole. */
-.spiral {
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 28'%3E%3Cellipse cx='31' cy='15' rx='4.2' ry='4' fill='%23453a2c'/%3E%3Cpath d='M31 15.500C27 4 5 4 4 12.500C3.500 18 9 19.500 12 18.500' fill='none' stroke='%232b1e0a' stroke-opacity='.3' stroke-width='3' transform='translate(1 2)'/%3E%3Cpath d='M31 14.500C27 3 5 3 4 11.500C3.500 17 9 18.500 12 17.500' fill='none' stroke='%237f7d79' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M28.500 10C22 3.800 6 4.300 4.300 10.500' fill='none' stroke='%23e6e4df' stroke-width='1' stroke-linecap='round'/%3E%3C/svg%3E") 0 0 / 2.5rem 1.75rem repeat-y;
-}
-
-/* The striped outside of the charts leaflet. */
-.leaflet-cover {
-  background: var(--grain), repeating-linear-gradient(-45deg, transparent 0 0.8rem, rgb(255 250 240 / 0.2) 0 1.6rem), var(--color-cut-red);
-  box-shadow: inset 0 0 0 0.5rem #fbf9f3;
-}
-
-/* A button made of paper: it lifts when you reach for it and goes flat when you press it. */
+/* A button: darker while pressed, faded when it can't be. */
 @utility paper-button {
-  transition:
-    translate 130ms ease-out,
-    rotate 130ms ease-out,
-    --lift 130ms ease-out;
-  &:hover:not(:disabled) {
-    translate: 0 -0.125rem;
-    rotate: -0.7deg;
-    --lift: 0.28;
-  }
+  min-height: 2.75rem;
   &:active:not(:disabled) {
-    translate: 0 0.06rem;
-    rotate: 0deg;
-    --lift: 0;
-    transition-duration: 30ms;
+    filter: brightness(0.88);
   }
   &:disabled {
     opacity: 0.45;
+    cursor: default;
   }
 }
 
-/* A big sheet behind scrolling content, kept apart so scrolling never redraws its shadow. */
-.backing {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  filter: drop-shadow(0.2rem 0.5rem 0.6rem rgb(43 30 10 / 0.4));
-}
-.backing::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: var(--texture, var(--grain-fine)), var(--sheet, var(--color-sheet));
-  clip-path: var(--edge, var(--cut-1));
-}
-
-/* The notebook and the charts leaflet lie flat: nothing on them casts a shadow, still or moving. Plain paper gets a
-   tint instead, or it couldn't be told from the sheet it's on. */
-.flat-paper :is(.paper, .backing) {
-  filter: none;
-}
-@layer components {
-  .flat-paper .paper {
-    --sheet: #e6e0d0;
-  }
-}
-
-/* Copies of a page while it's being turned or folded. */
-.in-flight,
-.in-flight * {
-  filter: none !important;
-  transition: none !important;
-}
-
-/* A hole cut through the top sheet, with the next one showing in the shade. */
+/* A recess: the discard tray and the betting circle. */
 @utility cutout {
-  background:
-    var(--grain),
-    var(--hole, var(--felt-3, #3f7443));
-  box-shadow:
-    inset 0.1rem 0.28rem 0.35rem rgb(43 30 10 / 0.5),
-    0 0.05rem 0 rgb(255 255 255 / 0.25);
+  background: var(--hole, var(--felt-3, #3f7443));
 }
 
-/* "Place it here": the dashed guide on a craft sheet. */
-@utility guide {
-  border: 0.09rem dashed rgb(43 38 34 / 0.42);
-  border-radius: 0.3rem;
-}
-
-/* Pressed with a rubber stamp. */
+/* The verdict on an answer. */
 @utility stamped {
   font-family: var(--font-cut);
   letter-spacing: 0.03em;
-  mask-image: var(--ink-mask);
-  mix-blend-mode: multiply;
-}
-
-/* Drawn with a pencil. Units are hundredths of a rem. */
-.pencil {
-  fill: none;
-  stroke: #37332f;
-  stroke-linecap: round;
-  stroke-width: 13;
-  overflow: visible;
-  opacity: 0.88;
-  pointer-events: none;
-}
-
-/* Letters cut from the sheet. */
-.cut-letter {
-  display: inline-block;
-  white-space: pre;
-  color: transparent;
-  background: var(--texture, var(--grain-fine)), var(--sheet, var(--color-sheet));
-  background-clip: text;
-  -webkit-background-clip: text;
-  filter: drop-shadow(0 0.03rem 0 rgb(43 30 10 / 0.5))
-    drop-shadow(calc(0.1rem + var(--lift) * 0.4rem) calc(0.22rem + var(--lift) * 0.9rem) calc(0.1rem + var(--lift) * 0.5rem) rgb(43 30 10 / 0.38));
-}
-
-/* A ticket: a bite out of each end, and a row of perforations before the stub. */
-.ticket-body {
-  mask: radial-gradient(circle at 0 50%, transparent 0.6rem, #000 0.63rem);
-}
-.ticket-stub {
-  mask:
-    radial-gradient(circle at 100% 50%, transparent 0.6rem, #000 0.63rem),
-    radial-gradient(circle at 0 50%, transparent 0.09rem, #000 0.11rem) 0 0 / 100% 0.4rem;
-  mask-composite: intersect;
-}
-
-/* Cut with pinking shears along the bottom, like the end of a till roll. */
-.receipt {
-  mask:
-    conic-gradient(from -45deg at 50% 100%, transparent 0 0, #000 0 90deg, transparent 0) 50% 100% / 0.7rem 0.36rem repeat-x,
-    linear-gradient(#000 0 0) 0 0 / 100% calc(100% - 0.35rem) no-repeat;
-}
-
-.ruled {
-  background-image: linear-gradient(rgb(70 110 170 / 0.24) 0.06rem, transparent 0), linear-gradient(90deg, rgb(70 110 170 / 0.24) 0.06rem, transparent 0);
-  background-size: 1.25rem 1.25rem;
-}
-
-@utility animate-in {
-  animation: fade-in 140ms ease-out;
-}
-
-@keyframes fade-in {
-  from {
-    opacity: 0;
-  }
 }
 
 /* ---- Interface scale ------------------------------------------------------
@@ -288,29 +102,6 @@ html {
 /* ---- Table layout ---------------------------------------------------------
    The stage is everything under the HUD during a session. Cards are as big as
    it allows: the space left once the buttons and text have their share. */
-@property --card-w {
-  syntax: "<length>";
-  inherits: true;
-  initial-value: 7rem;
-}
-@property --card-small {
-  syntax: "<length>";
-  inherits: true;
-  initial-value: 3.5rem;
-}
-@property --slot {
-  syntax: "<length>";
-  inherits: true;
-  initial-value: 20rem;
-}
-
-/* Home side by side: the pop-up on the left, the form on the right. */
-@custom-variant wide {
-  @container home ((min-width: 56rem) or ((min-width: 42rem) and (max-height: 34rem))) {
-    @slot;
-  }
-}
-
 /* Landscape phones and very short windows: controls go beside the cards. */
 @custom-variant short {
   @container stage (max-height: 30rem) and (min-width: 28rem) {
@@ -336,18 +127,8 @@ html {
   }
 }
 
-/* Room for the alarm clock beside the cards; otherwise the time left is a bar along the top. */
-@custom-variant clocked {
-  @container timing (min-width: 52rem) and (min-height: 34rem) {
-    @slot;
-  }
-}
-
 .stage {
   container: stage / size;
-}
-.timing {
-  container: timing / size;
 }
 
 /* Set per hand: --hands, --cols / --rows (the grid they fall into when narrow),
@@ -405,12 +186,6 @@ html {
 /* Card flash: --n cards side by side and nothing else on the table. */
 .flash-cards {
   --card-w: min((100cqw - 2rem) / var(--n), (100cqh - 12rem) / 1.4, 13rem);
-}
-/* Clear of the alarm clock, which is off to the right, so it's kept clear on both sides. */
-@container stage (min-width: 50rem) {
-  .flash-cards[data-clock] {
-    --card-w: min((100cqw - 30rem) / var(--n), (100cqh - 12rem) / 1.4, 13rem);
-  }
 }
 @container stage (max-height: 30rem) and (min-width: 28rem) {
   .flash-cards {

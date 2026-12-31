@@ -39,20 +39,20 @@ export function ScaleConfirm({ scale, previous, onKeep, onRevert }: { scale: num
 
   const pct = (n: number) => `${Math.round(n * 100)}%`;
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#2b1e0a]/50 p-4" onMouseDown={(e) => e.stopPropagation()}>
-      <div role="alertdialog" aria-label="Keep this UI scale?" className="paper edge-2 w-full max-w-sm p-6">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4" onMouseDown={(e) => e.stopPropagation()}>
+      <div role="alertdialog" aria-label="Keep this UI scale?" className="paper w-full max-w-sm p-6">
         <h2 className="font-cut text-3xl leading-tight">Keep the scale at {pct(scale)}?</h2>
         <p className="mt-1.5 text-sm">
           Going back to {pct(previous)} in <span className="font-pencil text-xl leading-none">{left}</span> second{left === 1 ? "" : "s"}.
         </p>
         <div className="mt-4 h-2.5 bg-ink/10">
-          <div className="stock-rough h-full bg-cut-red transition-[width] duration-1000 ease-linear" style={{ width: `${((left - 1) / SECONDS) * 100}%` }} />
+          <div className="h-full bg-cut-red" style={{ width: `${((left - 1) / SECONDS) * 100}%` }} />
         </div>
         <div className="mt-5 flex flex-wrap justify-end gap-2">
           <button autoFocus onClick={onRevert} className="paper paper-button px-4 py-2 text-sm [--sheet:#fffdf8]">
             Go back
           </button>
-          <button onClick={onKeep} className="paper paper-button construction edge-3 px-5 py-2 font-cut text-xl leading-none [--sheet:var(--color-cut-yellow)]">
+          <button onClick={onKeep} className="paper paper-button px-5 py-2 font-cut text-xl leading-none [--sheet:var(--color-cut-yellow)]">
             Keep {pct(scale)}
           </button>
         </div>

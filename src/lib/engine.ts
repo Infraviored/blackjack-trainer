@@ -669,7 +669,7 @@ export class Engine {
       kind: "play",
       category: res.note ? "deviations" : type,
       dealer: q.dealer,
-      hand: cards,
+      hand: [...cards],
       others: q.others,
       tc,
       showTc: q.showTc,

@@ -145,7 +145,7 @@ export interface Settings {
   uiScale: number;
   fourColor: boolean;
 
-  // Sound & animation
+  // Sound
   sound: boolean;
   volume: number; // 0–100
   /** the small noises of things moving on the table */
@@ -154,7 +154,6 @@ export interface Settings {
   musicVolume: number; // 0–100
   /** everything silenced for now, leaving the switches above as they were */
   muted: boolean;
-  animations: "off" | "fast" | "normal";
 
   // Table & cards
   felt: Felt;
@@ -174,7 +173,7 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  v: 7,
+  v: 8,
   sessionType: "training",
   train: { strategy: true, deviations: false, count: false, bet: false },
   exercise: "flash",
@@ -195,7 +194,7 @@ export const DEFAULT_SETTINGS: Settings = {
   presetId: "grosvenor",
 
   skipTrivial: false,
-  leewayU: 0.005,
+  leewayU: 0,
   multiCard: false,
 
   insurance: true,
@@ -236,7 +235,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sessionQuestions: 50,
   showClock: true,
 
-  autoAdvanceMs: 600,
+  autoAdvanceMs: 350,
   pauseOnMistake: true,
   showExplanations: true,
   keyHints: true,
@@ -245,11 +244,10 @@ export const DEFAULT_SETTINGS: Settings = {
 
   sound: true,
   volume: 60,
-  ambience: true,
-  music: true,
+  ambience: false,
+  music: false,
   musicVolume: 50,
   muted: false,
-  animations: "normal",
 
   felt: "green",
   cardBack: "red",
@@ -527,6 +525,12 @@ export function loadSettings(): Settings {
     if (s.v < 7) {
       if (UK_PRESETS.includes(s.presetId) && s.splitHands === 2 && !s.resplitAces) Object.assign(s, { splitHands: ANY_SPLITS, resplitAces: true, hitSplitAces: true });
       s.v = 7;
+    }
+    // The trainer is now tuned for speed: no music or ticking, a short pause, and only basic strategy counts as right.
+    if (s.v < 8) {
+      Object.assign(s, { music: false, ambience: false, autoAdvanceMs: 350, leewayU: 0 });
+      delete s.animations;
+      s.v = 8;
     }
     // Cards size themselves to the window now, so there's no card size to pick.
     delete s.cardSize;

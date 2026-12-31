@@ -3,13 +3,13 @@
  *
  * It all sounds like paper. Paper noise isn't a smooth hiss: it's hundreds of tiny snaps as fibres and creases
  * let go, so the raw material is a "crackle" buffer (random impulses, each ringing for a moment) mixed with soft
- * air. Filtering, speeding up and shaping the two gives slides, flips, tears and crumples. The tunes are a
- * punched-paper music box.
+ * air. Filtering, speeding up and shaping the two gives slides, flips and crumples. The tunes are a
+ * music box.
  */
 
 export type SoundName =
-  | "card" | "flip" | "sweep" | "shuffle" | "page" | "tear" | "crumple" | "pencil" | "snip"
-  | "stamp" | "punch" | "print" | "chip" | "chips" | "correct" | "wrong" | "win" | "click" | "breeze" | "touch" | "tick" | "alarm";
+  | "card" | "flip" | "shuffle" | "page" | "crumple" | "pencil" | "snip"
+  | "stamp" | "chip" | "chips" | "correct" | "wrong" | "win" | "click" | "tick" | "alarm";
 
 interface Rustle {
   /** seconds */
@@ -113,10 +113,6 @@ class SoundFx {
         this.rustle(t + 0.2, { dur: 0.06, gain: 0.7, freq: 1700, crisp: 0.7, rate: 1.3 });
         this.thud(t + 0.2, 170, 0.05, 0.2);
         break;
-      case "sweep":
-        this.rustle(t, { dur: 0.42, gain: 0.4, freq: 3400, to: 1300, attack: 0.35, crisp: 0.3 });
-        this.rustle(t + 0.4, { dur: 0.07, gain: 0.45, freq: 1400, crisp: 0.6 });
-        break;
       case "shuffle":
         // A riffle: card edges snapping past the thumb, speeding up.
         for (let i = 0, at = 0.18; i < 26; i++, at += 0.027 - i * 0.0005) this.rustle(t + at, { dur: 0.026, gain: 0.3 + i * 0.008, freq: r(2500, 3900), crisp: 0.75, rate: 1.7 });
@@ -125,11 +121,6 @@ class SoundFx {
       case "page":
         this.rustle(t, { dur: 0.4, gain: 0.5, freq: 900, to: 3600, attack: 0.55, crisp: 0.35 });
         this.rustle(t + 0.1, { dur: 0.42, gain: 0.6, freq: 2600, to: 1500, attack: 0.3, crisp: 1, rate: 0.8 });
-        break;
-      case "tear":
-        // Fibres giving way one after another, rising as the tear runs.
-        this.rustle(t, { dur: 0.3, gain: 1, freq: 1500, to: 4800, attack: 0.15, crisp: 1, rate: 2.3, q: 0.5 });
-        this.rustle(t, { dur: 0.3, gain: 0.35, freq: 3000, to: 6500, attack: 0.2, crisp: 0 });
         break;
       case "crumple":
         for (let i = 0; i < 4; i++) this.rustle(t + i * 0.075 + r(0, 0.03), { dur: r(0.09, 0.17), gain: r(0.6, 1), freq: r(1100, 2500), crisp: 1, rate: r(0.7, 1.2), attack: 0.2, q: 0.5 });
@@ -147,17 +138,6 @@ class SoundFx {
         this.thud(t, 310, 0.03, 0.2);
         this.rustle(t + 0.005, { dur: 0.07, gain: 0.5, freq: 1300, crisp: 0.6 });
         break;
-      case "punch":
-        this.thud(t, 210, 0.05, 0.4);
-        this.rustle(t, { dur: 0.04, gain: 0.7, freq: 2400, crisp: 0.8, rate: 1.5 });
-        for (let i = 0; i < 12; i++) this.rustle(t + 0.12 + i * 0.05 + r(0, 0.04), { dur: 0.02, gain: 0.1, freq: r(3500, 6500), crisp: 0.5 });
-        break;
-      case "print":
-        for (let i = 0; i < 13; i++) {
-          this.rustle(t + i * 0.095, { dur: 0.06, gain: 0.3, freq: i % 2 ? 2100 : 2500, crisp: 0.5, q: 3 });
-          this.thud(t + i * 0.095, 420, 0.02, 0.08);
-        }
-        break;
       case "chip":
         // Thick card on card: a dull knock.
         this.thud(t + 0.1, r(330, 390), 0.045, 0.36);
@@ -170,25 +150,16 @@ class SoundFx {
         });
         break;
       case "correct":
-        this.play("stamp", delayMs + 130);
-        this.pluck(t + 0.2, 1046.5, 0.16);
-        this.pluck(t + 0.29, 1568, 0.14);
+        this.play("stamp", delayMs);
+        this.pluck(t + 0.05, 1046.5, 0.16);
+        this.pluck(t + 0.12, 1568, 0.14);
         break;
       case "wrong":
-        this.play("stamp", delayMs + 130);
-        this.play("crumple", delayMs + 210);
+        this.play("stamp", delayMs);
+        this.play("crumple", delayMs + 60);
         break;
       case "win":
         [1046.5, 1318.5, 1568, 2093].forEach((f, i) => this.pluck(t + i * 0.085, f, 0.15));
-        break;
-      case "breeze":
-        // A draught across the table: air swelling past, with loose sheets fluttering in it.
-        this.rustle(t, { dur: 2.1, gain: 0.3, freq: 320, to: 760, attack: 0.45, crisp: 0, q: 0.6 });
-        this.rustle(t + 0.2, { dur: 1.5, gain: 0.1, freq: 1500, to: 2600, attack: 0.5, crisp: 0.1, q: 0.6 });
-        for (let i = 0, at = 0.35; i < 13; i++, at += r(0.05, 0.12)) this.rustle(t + at, { dur: r(0.03, 0.07), gain: 0.3 * Math.sin(((i + 1) / 14) * Math.PI), freq: r(1300, 2600), crisp: 0.8, rate: r(0.8, 1.2), attack: 0.3 });
-        break;
-      case "touch":
-        this.rustle(t, { dur: 0.06, gain: 0.35, freq: r(1900, 3000), to: 3600, attack: 0.4, crisp: 0.5 });
         break;
       case "tick":
         this.thud(t, 900, 0.018, 0.16);

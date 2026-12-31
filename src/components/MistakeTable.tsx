@@ -12,7 +12,7 @@ export interface MistakeRow {
   title?: string;
 }
 
-/** What came up, what you did and what was right, as printed on the receipt at the end of a session. */
+/** What came up, what you did and what was right, shown at the end of a session. */
 export function MistakeTable({ rows, extra, large }: { rows: MistakeRow[]; extra?: string; large?: boolean }) {
   const costed = rows.some((r) => r.ev !== undefined);
   return (

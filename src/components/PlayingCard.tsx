@@ -1,6 +1,6 @@
 "use client";
 
-import { CSSProperties, ReactNode, createContext, useContext, useId } from "react";
+import { CSSProperties, ReactNode, createContext, useContext } from "react";
 import type { Card } from "@/lib/cards";
 import { CARD_BACKS, CardBack, CardFace, BackPattern } from "@/lib/palette";
 
@@ -16,7 +16,7 @@ const WIDTH = {
   small: "w-(--card-small)",
   /** fixed, for previews in Settings */
   sm: "w-14",
-  /** fills its box: the deck being shuffled */
+  /** fills its box */
   deck: "w-full",
 };
 
@@ -53,19 +53,9 @@ const SUIT_PATH: Record<Card["suit"], ReactNode> = {
 };
 
 /** A plain suit filling its box, in the current colour. */
-export const SuitShape = ({ suit }: { suit: Card["suit"] }) => (
-  <svg viewBox="0 0 100 100" className="block w-full" fill="currentColor" aria-hidden>
-    {SUIT_PATH[suit]}
-  </svg>
-);
-
-/** Suits are cut-outs glued to the card, so each one throws a sliver of shadow. */
 function Suit({ suit, size, style }: { suit: Card["suit"]; size: string; style?: CSSProperties }) {
   return (
-    <svg viewBox="0 0 100 100" style={{ width: size, height: size, display: "block", overflow: "visible", ...style }} fill="currentColor" aria-hidden>
-      <g fill="#2b1e0a" opacity="0.28" transform="translate(3.5 5.5)">
-        {SUIT_PATH[suit]}
-      </g>
+    <svg viewBox="0 0 100 100" style={{ width: size, height: size, display: "block", ...style }} fill="currentColor" aria-hidden>
       {SUIT_PATH[suit]}
     </svg>
   );
@@ -86,7 +76,7 @@ function ink(suit: Card["suit"], four: boolean) {
   return "#2b2825";
 }
 
-/** The sheet each coloured face is cut from. */
+/** The background of each coloured face. */
 function fill(suit: Card["suit"], four: boolean, muted: boolean): string {
   const red = muted ? "#b9605f" : "#cf4d46";
   const black = muted ? "#57534f" : "#35322f";
@@ -227,7 +217,7 @@ function Face({ card, face, four }: { card: Card; face: CardFace; four: boolean 
     case "block": {
       const sheet = fill(card.suit, four, false);
       return (
-        <div className="absolute inset-0 text-white" style={{ background: `var(--grain), ${sheet}` }}>
+        <div className="absolute inset-0 text-white" style={{ background: sheet }}>
           <Index card={card} font={ROUNDED} weight={800} />
           <div className="absolute inset-x-0 flex justify-center" style={{ bottom: "6%" }}>
             <Rank card={card} font={ROUNDED} weight={900} size="72cqw" lineHeight={0.85} spacing="-0.03em" />
@@ -239,7 +229,7 @@ function Face({ card, face, four }: { card: Card; face: CardFace; four: boolean 
     case "muted": {
       const sheet = fill(card.suit, four, true);
       return (
-        <div className="absolute inset-0 text-white" style={{ background: `var(--grain), ${sheet}` }}>
+        <div className="absolute inset-0 text-white" style={{ background: sheet }}>
           <div className="absolute inset-x-0 flex justify-center" style={{ top: "8%" }}>
             <Suit suit={card.suit} size="22cqw" />
           </div>
@@ -276,7 +266,7 @@ function Face({ card, face, four }: { card: Card; face: CardFace; four: boolean 
           ) : court ? (
             <div
               className="absolute flex flex-col items-center justify-center"
-              style={{ left: "24%", right: "24%", top: "15%", bottom: "15%", border: `1cqw solid ${c}`, outline: `0.5cqw solid ${c}`, outlineOffset: "1.2cqw", borderRadius: "1.5cqw", background: `var(--grain), ${card.suit === "h" || card.suit === "d" ? "#f2d35d" : "#c9d3e4"}` }}
+              style={{ left: "24%", right: "24%", top: "15%", bottom: "15%", border: `1cqw solid ${c}`, outline: `0.5cqw solid ${c}`, outlineOffset: "1.2cqw", borderRadius: "1.5cqw", background: card.suit === "h" || card.suit === "d" ? "#f2d35d" : "#c9d3e4" }}
             >
               <span style={{ fontFamily: SERIF, fontWeight: 700, fontSize: "40cqw", lineHeight: 0.9 }}>{card.rank}</span>
               <Suit suit={card.suit} size="22cqw" style={{ marginTop: "4cqw" }} />
@@ -295,7 +285,7 @@ function Face({ card, face, four }: { card: Card; face: CardFace; four: boolean 
 }
 
 // ---------------------------------------------------------------------------
-// Backs: strips of construction paper woven or laid side by side
+// Backs
 
 function BackFace({ back, pattern }: { back: CardBack; pattern: BackPattern }) {
   const [a, b] = CARD_BACKS[back].colors;
@@ -309,7 +299,6 @@ function BackFace({ back, pattern }: { back: CardBack; pattern: BackPattern }) {
         : { background: `${b}` };
   return (
     <div className="absolute overflow-hidden" style={{ inset: "6cqw", borderRadius: "2.5cqw", boxShadow: "inset 0 0 0 0.7cqw rgb(43 30 10 / 0.25)", ...style }}>
-      <div className="stock-rough absolute inset-0" />
       {pattern === "plain" && <div className="absolute" style={{ inset: "4cqw", borderRadius: "2.5cqw", border: "1cqw solid rgba(255,255,255,0.35)" }} />}
     </div>
   );
@@ -317,63 +306,28 @@ function BackFace({ back, pattern }: { back: CardBack; pattern: BackPattern }) {
 
 // ---------------------------------------------------------------------------
 
-/** Each card is cut by hand, so corners vary a little. */
-const CORNERS = ["7% 9% 6% 8% / 5% 6.2% 4.6% 5.6%", "9% 6.5% 8.5% 7% / 6.4% 4.6% 6% 5%", "6.5% 8% 9% 6% / 4.6% 5.8% 6.2% 4.4%", "8% 7% 7% 9% / 5.6% 5% 4.8% 6.4%"];
-
-/** A card's entrance: dealt from the shoe or turned over in place, after `delay` ms (see dealCards). */
-export interface CardAnim {
-  kind: "deal" | "flip";
-  delay: number;
-}
-
 export function PlayingCard({
   card,
   size = "table",
   fourColor,
-  anim,
-  spot,
-  seed,
 }: {
   card?: Card;
   size?: CardSize;
   /** overrides the app-wide setting */
   fourColor?: boolean;
-  anim?: CardAnim | null;
-  /** its place on the table, so it can slide to a new one */
-  spot?: string;
-  /** keeps a card lying at the same angle from one decision to the next */
-  seed?: string;
 }) {
   const look = useContext(CardLookContext);
   const four = fourColor ?? look.fourColor;
-  // Laid down by hand too: never quite straight.
-  const own = useId();
-  const n = [...(seed ?? own)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7) >>> 0;
-  const coloured = card && (look.face === "block" || look.face === "muted");
 
   return (
     <div
-      data-card
-      data-anim={anim?.kind}
-      data-delay={anim?.delay}
-      data-spot={spot}
-      data-id={spot && (card ? card.rank + card.suit : "")}
-      className={`${WIDTH[size]} relative aspect-[5/7] shrink-0 select-none overflow-hidden`}
-      style={{
-        containerType: "inline-size",
-        borderRadius: CORNERS[n % 4],
-        rotate: `${(((n >> 3) % 100) / 50 - 1).toFixed(2)}deg`,
-        background: `var(--grain-fine), ${card && look.face === "tile" ? "#ece0c8" : "#f9f7f1"}`,
-        boxShadow: `${coloured ? "inset 0 0 0 0.05rem rgb(255 255 255 / 0.35)" : "inset 0.05rem 0.05rem 0 rgb(255 255 255 / 0.8)"}, 0 0.04rem 0 rgb(43 30 10 / 0.4), calc(0.1rem + var(--lift) * 0.7rem) calc(0.22rem + var(--lift) * 1.5rem) calc(0.28rem + var(--lift) * 1.2rem) rgb(43 30 10 / 0.36)`,
-      }}
+      className={`${WIDTH[size]} relative aspect-[5/7] shrink-0 select-none overflow-hidden border border-black/40`}
+      style={{ containerType: "inline-size", borderRadius: "7% / 5%", background: card && look.face === "tile" ? "#ece0c8" : "#ffffff" }}
     >
       {card ? <Face card={card} face={look.face} four={four} /> : <BackFace back={look.back} pattern={look.pattern} />}
-      {anim?.kind === "flip" && (
-        // The back of the card, until it's turned over.
-        <div data-cover className="absolute inset-0 hidden" style={{ background: "var(--grain-fine), #f9f7f1" }}>
-          <BackFace back={look.back} pattern={look.pattern} />
-        </div>
-      )}
     </div>
   );
 }
+
+/** Card edges: a thin line every few pixels, like a real stack seen from the side. */
+export const cardEdges = (dir: "top" | "right") => `repeating-linear-gradient(to ${dir}, #f9f7f1 0 2px, #b5aa97 2px 3px)`;

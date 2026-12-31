@@ -1,16 +1,13 @@
 "use client";
 
-import { ReactNode, useLayoutEffect, useRef } from "react";
+import { ReactNode } from "react";
 import type { Card, Rank } from "@/lib/cards";
 import { SYSTEMS, initialCount, roundTc } from "@/lib/counting";
 import { fmtDecks, fmtSigned } from "@/lib/engine";
-import { pressOn } from "@/lib/motion";
-import { EXERCISES, ExerciseId, Settings, withFewest, withMost } from "@/lib/settings";
+import { EXERCISES, Settings, withFewest, withMost } from "@/lib/settings";
 import { sfx } from "@/lib/sound";
-import { Segmented, Stepper } from "./controls";
-import { PlayingCard } from "./PlayingCard";
-import { cardEdges } from "./paper";
-import { Sketch } from "./Sketches";
+import { Segmented, Stepper, picked } from "./controls";
+import { PlayingCard, cardEdges } from "./PlayingCard";
 import { LimitRow, OptionGrid, OptionRow, SessionRow, SystemRow } from "./homeRows";
 
 type Set = <K extends keyof Settings>(k: K, v: Settings[K]) => void;
@@ -18,28 +15,30 @@ type Set = <K extends keyof Settings>(k: K, v: Settings[K]) => void;
 const cards = (ranks: string): Card[] => [...ranks].map((r, i) => ({ rank: r as Rank, suit: (["s", "h", "c", "d"] as const)[i % 4] }));
 const seconds = (ms: number) => `${Number((ms / 1000).toFixed(2))}s`;
 
-/** The Drills section of the notebook: pick a drill, a crib sheet for it, and the options it uses. */
+/** The Drills section of the home page: pick a drill, a crib sheet for it, and the options it uses. */
 export function DrillPage({ s, set, setSettings }: { s: Settings; set: Set; setSettings: (s: Settings) => void }) {
   return (
     <>
       <div role="group" aria-label="Drill" className="grid grid-cols-2 gap-2 @sm:grid-cols-4">
         {EXERCISES.map((e) => (
-          <DrillCard key={e.id} id={e.id} name={e.label} on={s.exercise === e.id} onPick={() => set("exercise", e.id)} />
+          <button
+            key={e.id}
+            type="button"
+            aria-pressed={s.exercise === e.id}
+            onClick={() => {
+              if (s.exercise === e.id) return;
+              sfx.play("snip");
+              set("exercise", e.id);
+            }}
+            className={`min-h-11 rounded-lg border px-2 text-sm ${picked(s.exercise === e.id)}`}
+          >
+            {e.label}
+          </button>
         ))}
       </div>
 
-      <div className="relative mt-5">
-        {/* Peeping over the top. */}
-        <Sketch of="cat" className="absolute -top-[2.65rem] right-[4.5rem] -z-1 h-[5rem] rotate-12" />
-        {[
-          ["-left-3 -top-2 -rotate-[38deg]", 0],
-          ["-right-3 -top-2 rotate-[38deg]", 1],
-        ].map(([place]) => (
-          <span key={place} className={`absolute z-10 h-4 w-12 bg-[rgb(214_190_140/0.75)] ${place}`} aria-hidden />
-        ))}
-        <div className="paper edge-3 flex min-h-[8.75rem] flex-col gap-2 px-3 py-3 [&>:last-child]:my-auto @sm:px-4 [--sheet:#fbf6e2]">
-          <Crib s={s} />
-        </div>
+      <div className="flex flex-col gap-2 rounded-lg border border-ink/20 bg-white px-3 py-3 @sm:px-4">
+        <Crib s={s} />
       </div>
 
       <OptionGrid>
@@ -112,79 +111,12 @@ export function DrillPage({ s, set, setSettings }: { s: Settings; set: Set; setS
         )}
       </OptionGrid>
 
-      {/* Whatever is left at the foot of the page, if that's enough for a doodle. It never makes the page longer. */}
-      <div className="relative -mt-6 min-h-0 flex-1 [container-type:size]">
-        <Sketch of="coffee" className="absolute bottom-1 right-[48%] hidden h-[4.75rem] -rotate-12 [@container(min-height:5.75rem)]:block" />
-      </div>
     </>
   );
 }
 
-/** A drill to pick: a picture of what it's about, with coloured paper stuck behind the one that's chosen. */
-function DrillCard({ id, name, on, onPick }: { id: ExerciseId; name: string; on: boolean; onPick: () => void }) {
-  const piece = useRef<HTMLSpanElement>(null);
-  const was = useRef(on);
-  useLayoutEffect(() => {
-    const picked = on && !was.current;
-    was.current = on;
-    return picked && piece.current ? pressOn(piece.current) : undefined;
-  }, [on]);
-  return (
-    <button
-      type="button"
-      aria-pressed={on}
-      onClick={() => {
-        if (on) return;
-        sfx.play("snip");
-        onPick();
-      }}
-      className={`guide relative isolate flex flex-col items-center gap-1.5 px-1 pb-2 pt-2.5 hover:border-ink ${on ? "" : "text-ink/85 hover:text-ink"}`}
-    >
-      {on && <span ref={piece} data-piece className="paper construction absolute -inset-px -z-1 [--sheet:var(--color-cut-yellow)]" />}
-      <span className="flex h-16 items-center justify-center" aria-hidden>
-        <DrillPicture id={id} />
-      </span>
-      <span className="whitespace-nowrap font-cut text-lg leading-none">{name}</span>
-    </button>
-  );
-}
-
-function DrillPicture({ id }: { id: ExerciseId }) {
-  if (id === "flash")
-    return (
-      <span className="flex">
-        {cards("6K2").map((c, i) => (
-          <span key={i} className="-mx-1.5 w-9" style={{ rotate: `${(i - 1) * 13}deg`, translate: `0 ${i === 1 ? -0.2 : 0.1}rem` }}>
-            <PlayingCard size="deck" card={c} />
-          </span>
-        ))}
-      </span>
-    );
-  if (id === "truecount")
-    return (
-      <span className="flex items-center gap-1.5 whitespace-nowrap font-pencil text-2xl leading-none">
-        <span className="flex flex-col items-center">
-          <span className="border-b-2 border-ink/80 px-1.5 pb-1">+6</span>
-          <span className="pt-1">2</span>
-        </span>
-        = +3
-      </span>
-    );
-  if (id === "decks") return <MiniTray played={0.45} className="h-15" />;
-  return (
-    <span className="flex items-center">
-      <span className="z-10 -mr-1 flex h-9 w-9 -rotate-6 items-center justify-center rounded-full border-2 border-ink/80 bg-sheet font-pencil text-2xl leading-none">+4</span>
-      {cards("A7").map((c, i) => (
-        <span key={i} className="-mx-1 w-9" style={{ rotate: `${i ? 8 : -5}deg` }}>
-          <PlayingCard size="deck" card={c} />
-        </span>
-      ))}
-    </span>
-  );
-}
-
 const MiniTray = ({ played, className }: { played: number; className: string }) => (
-  <span className={`cutout relative block aspect-[1/2] rounded-[0.15rem] border-x-[0.18rem] border-b-[0.24rem] border-kraft ${className}`}>
+  <span className={`relative block aspect-[1/2] rounded-[0.15rem] border-x-[0.18rem] border-b-[0.24rem] border-kraft bg-ink/10 ${className}`}>
     <span className="absolute inset-x-0.5 bottom-0" style={{ height: `${played * 100}%`, background: cardEdges("top") }} />
   </span>
 );
@@ -301,7 +233,7 @@ function Crib({ s }: { s: Settings }) {
 const half = (t: number) => (Number.isInteger(t) ? fmtSigned(t) : `${t > 0 ? "+" : "-"}${Math.abs(t) > 1 ? Math.floor(Math.abs(t)) : ""}½`);
 
 const Arrow = () => (
-  <svg viewBox="0 0 24 12" className="pencil mb-5 hidden w-5 shrink-0 @min-[26rem]:block" style={{ strokeWidth: 1.5 }} aria-hidden>
-    <path d="M1 6.500C8 5 14 6.800 22 6M17 1.500C18.500 3.500 20 5 22 6C20 7 18 9 17.200 11" />
-  </svg>
+  <span className="mb-5 hidden shrink-0 text-ink/60 @min-[26rem]:block" aria-hidden>
+    →
+  </span>
 );

@@ -2,7 +2,7 @@ import { upValue } from "./cards";
 import type { Answer, Category, Question, Recall } from "./engine";
 import { fmtSigned, fmtTotal } from "./engine";
 import { compositionFor } from "./ev";
-import { evsFor } from "./evDeviations";
+import { chartHand, evsFor } from "./evDeviations";
 import { rulesOf } from "./settings";
 import type { Settings } from "./settings";
 import { Action, Rules, handLabel, upLabel } from "./strategy";
@@ -38,7 +38,12 @@ export function assessMistake(q: Question, a: Answer | null, given: string, corr
   if (q.kind === "play") {
     const up = upValue(q.dealer);
     const tc = q.tc ?? null;
-    const evs = evsFor(q.hand, up, rules, tc ?? 0);
+    const row = chartHand(q.hand, {
+      canDouble: q.allowed.includes("D"),
+      canSplit: q.allowed.includes("P"),
+      canSurrender: q.allowed.includes("R"),
+    });
+    const evs = evsFor(row, up, rules, tc ?? 0);
     let evLoss: number | undefined;
     if (a !== null) {
       const right = evs[q.answer];

@@ -84,7 +84,8 @@ export function bestPlay(hand: Card[], up: number, r: Rules, tc: number, allowed
  */
 export function closePlays(hand: Card[], up: number, r: Rules, tc: number, allowed: Action[], best: Action, leeway: number): { a: Action; gap: number }[] {
   if (leeway <= 0) return [];
-  const evs = evsFor(hand, up, r, tc);
+  const row = chartHand(hand, { canDouble: allowed.includes("D"), canSplit: allowed.includes("P"), canSurrender: allowed.includes("R") });
+  const evs = evsFor(row, up, r, tc);
   const top = evs[best];
   if (top === undefined) return [];
   return allowed
@@ -92,9 +93,22 @@ export function closePlays(hand: Card[], up: number, r: Rules, tc: number, allow
     .map((a) => ({ a, gap: Math.max(0, top - evs[a]!) }));
 }
 
-/** The chart's play with a neutral shoe: the highest-EV play allowed. */
+/**
+ * The hand that stands for this one's row on the chart. A few hands (10,2 against a 4) have a slightly
+ * better play for their exact cards than their total has; basic strategy goes by the row, so marking does too.
+ */
+export function chartHand(hand: Card[], allowed: Allowed): Card[] {
+  if (allowed.canSplit && isPair(hand)) return hand;
+  const { total, soft } = handTotal(hand);
+  if (soft) return total >= 13 && total <= 20 ? [1, total - 11].map(cardOfValue) : hand;
+  if (total > 17) return hand;
+  const t = Math.max(5, total);
+  return (t <= 12 ? [2, t - 2] : [10, t - 10]).map(cardOfValue);
+}
+
+/** The chart's play with a neutral shoe: the highest-EV play allowed, for the hand's row. */
 export function chartPlay(hand: Card[], up: number, r: Rules, allowed = allowedFor(hand, r)): Action {
-  return bestPlay(hand, up, r, 0, allowed);
+  return bestPlay(chartHand(hand, allowed), up, r, 0, allowed);
 }
 
 /**
@@ -168,6 +182,7 @@ export interface PlayResult {
 export function correctPlay(hand: Card[], up: number, r: Rules, tc?: number, limits?: PlayLimits, range?: [number, number]): PlayResult {
   const allowed = allowedWith(hand, r, limits);
   const base = chartPlay(hand, up, r, allowed);
+  hand = chartHand(hand, allowed);
   if (tc === undefined || tc === 0) return { action: base, base };
   const best = bestPlay(hand, up, r, tc, allowed);
   const neutral = base;
