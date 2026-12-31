@@ -23,6 +23,7 @@ import {
   houseEdge,
   matchPreset,
   ruleTags,
+  rulesOf,
   clearHistory,
   loadHistory,
   loadSettings,
@@ -33,9 +34,10 @@ import {
   DEFAULT_SETTINGS,
 } from "@/lib/settings";
 import { ACTION_LABEL, Action } from "@/lib/strategy";
-import { Card, handTotal } from "@/lib/cards";
+import { Card, handTotal, upValue } from "@/lib/cards";
 import {
   BarChart3,
+  Check,
   ChevronDown,
   CornerDownLeft,
   Pause,
@@ -45,6 +47,7 @@ import {
   TableProperties,
   Volume2,
   VolumeX,
+  X,
 } from "lucide-react";
 import { confetti, dealCards, flashCards, flipPage, noteSpots, pace, popUpHome, printReceipt, setMotion, stampDown, sweepCards, tossSheet, turnPage, turning } from "@/lib/motion";
 import { actionSheet, feltVars, playVars } from "@/lib/palette";
@@ -66,6 +69,9 @@ import { Sketch } from "./Sketches";
 import { ScaleConfirm } from "./ScaleConfirm";
 import { UpdateNotice } from "./UpdateNotice";
 import { Chip, Segmented } from "./controls";
+import { ChartDock, useChartOpen } from "./BasicChart";
+import { askedHand } from "@/lib/basicChart";
+import { PlayFeedback } from "./PlayFeedback";
 
 type Status = "home" | "running" | "paused" | "done" | "stats" | "credits";
 type Phase = "flash" | "answer" | "feedback";
@@ -162,6 +168,7 @@ export default function Trainer() {
   const [trialScale, setTrialScale] = useState<number | null>(null);
   const [showCharts, setShowCharts] = useState(false);
   const [showBetPicker, setShowBetPicker] = useState(false);
+  const [chartOpen, toggleChart] = useChartOpen();
 
   const [status, setStatus] = useState<Status>("home");
   const [phase, setPhase] = useState<Phase>("answer");
@@ -701,6 +708,12 @@ export default function Trainer() {
   const best = useMemo(() => history.reduce((m, h) => (h.mode === "bankroll" ? m : Math.max(m, h.score)), 0), [history]);
   const accuracy = stats.total ? Math.round((stats.correct / stats.total) * 100) : 0;
 
+  // A play decision gets the chart bar, and once answered its own kind of feedback.
+  const playQ = q?.kind === "play" && !q.watch ? q : null;
+  const marked = playQ && phase === "feedback" && feedback && !feedback.watch ? feedback : null;
+  const given = playQ?.allowed.find((a) => ACTION_LABEL[a] === marked?.given) ?? null;
+  const wrongPlay = !!marked && !marked.ok;
+
   const look = { fourColor: s.fourColor, back: s.cardBack, pattern: s.backPattern, face: s.cardFace };
 
   if (!loaded) return <main className="min-h-dvh" />;
@@ -767,7 +780,16 @@ export default function Trainer() {
           )}
 
           {q.shuffled && phase === "answer" && status === "running" && <Riffle key={q.id} back={<PlayingCard size="deck" />} />}
-          <div className="stage relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4">
+          {/* With the chart folded out, or a correction on show, the cards make room. */}
+          <div
+            className={`stage relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 ${
+              playQ && chartOpen
+                ? `[&_.table-cards]:gap-1.5! [&_[data-spot=tray]]:min-h-0! [&_[data-slot=feedback]]:min-h-7! lg:[&_.table-cards]:[--chrome:7rem]! ${wrongPlay ? "max-lg:[&_.table-cards]:[--chrome:20rem]!" : "max-lg:[&_.table-cards]:[--chrome:10.5rem]!"}`
+                : wrongPlay
+                  ? "[&_.table-cards]:[--chrome:32rem]!"
+                  : ""
+            }`}
+          >
           {discards && status !== "paused" && (
             // Like the tray at the dealer's right: judge decks left from it for the true count.
             <div className="pointer-events-none absolute left-8 top-1/2 hidden -translate-y-1/2 roomy:block" title="Discard tray">
@@ -796,6 +818,7 @@ export default function Trainer() {
                 input2={input2}
                 onAnswer={submit}
                 onSubmitNumbers={submitNumbers}
+                verdict={wrongPlay && playQ ? { given, answer: playQ.answer } : undefined}
                 tray={discards ? <FlatTray tray={discards} decks={decksOf(s)} /> : null}
                 outcome={phase === "feedback" ? feedback?.outcome : undefined}
                 wrong={phase === "feedback" && feedback?.ok === false}
@@ -810,7 +833,7 @@ export default function Trainer() {
               </TableWatch>
             )}
 
-            <div className="flex min-h-[5.25rem] max-w-xl flex-col items-center text-center">
+            <div data-slot="feedback" className={`flex min-h-[5.25rem] max-w-xl flex-col items-center text-center ${wrongPlay ? "w-full" : ""}`}>
               {feedback && status === "running" && feedback.watch && bankroll && !!feedback.money && (
                 <div className={`paper px-3 py-1 font-pencil text-xl leading-none ${feedback.money > 0 ? "text-pos" : "text-neg"}`}>{fmtMoney(feedback.money, true)}</div>
               )}
@@ -819,7 +842,20 @@ export default function Trainer() {
                   Next <kbd className="ml-1 border border-ink/45 px-1 font-sans font-normal pointer-coarse:hidden">Space</kbd>
                 </button>
               )}
-              {feedback && status === "running" && !feedback.watch && (
+              {marked && playQ && status === "running" && (
+                <PlayFeedback
+                  key={`${playQ.id}:${stats.total}`}
+                  q={playQ}
+                  rules={rulesOf(s)}
+                  ok={marked.ok}
+                  given={given}
+                  money={bankroll && marked.money !== undefined && (marked.money !== 0 || marked.outcome) ? fmtMoney(marked.money, true) : undefined}
+                  chartOpen={chartOpen}
+                  onHold={clearAdvance}
+                  onNext={advance}
+                />
+              )}
+              {feedback && status === "running" && !feedback.watch && !playQ && (
                 <Verdict key={`${q.id}:${stats.total}`} ok={feedback.ok} party={feedback.ok && stats.streak > 0 && stats.streak % 5 === 0}>
                   <span data-stamp className={`stamped -rotate-3 rounded border-[0.16rem] border-current px-2.5 py-0.5 text-2xl leading-tight ${feedback.ok ? "text-pos" : "text-neg"}`}>
                     {feedback.ok ? (bankroll ? "Correct" : `+${feedback.points}`) : correctLabel(q)}
@@ -842,12 +878,27 @@ export default function Trainer() {
             </div>
           </div>
           </div>
-          {/* In the corner of the table where there's room, otherwise in a row of its own under the cards. */}
-          <div className="z-20 flex shrink-0 justify-center pb-3 sm:absolute sm:bottom-4 sm:right-5 sm:pb-0 [@media(max-height:34rem)]:sm:left-5 [@media(max-height:34rem)]:sm:right-auto">
-            <button onClick={finish} className="paper paper-button construction edge-3 px-4 py-2 text-sm font-semibold [--sheet:var(--color-cut-red)]">
-              End session
-            </button>
-          </div>
+          {playQ ? (
+            <ChartDock
+              rules={rulesOf(s)}
+              id={playQ.id}
+              hand={askedHand(playQ)}
+              up={upValue(playQ.dealer)}
+              allowed={playQ.allowed}
+              wrong={wrongPlay}
+              open={chartOpen}
+              onToggle={toggleChart}
+              keys={!showSettings && !showCharts && !showBetPicker}
+              onEnd={finish}
+            />
+          ) : (
+            // In the corner of the table where there's room, otherwise in a row of its own under the cards.
+            <div className="z-20 flex shrink-0 justify-center pb-3 sm:absolute sm:bottom-4 sm:right-5 sm:pb-0 [@media(max-height:34rem)]:sm:left-5 [@media(max-height:34rem)]:sm:right-auto">
+              <button onClick={finish} className="paper paper-button construction edge-3 px-4 py-2 text-sm font-semibold [--sheet:var(--color-cut-red)]">
+                End session
+              </button>
+            </div>
+          )}
         </>
       )}
 
@@ -1116,6 +1167,7 @@ function ActionButton({
   onClick,
   sheet,
   ink,
+  mark,
 }: {
   label: string;
   k?: string;
@@ -1125,16 +1177,27 @@ function ActionButton({
   sheet?: string;
   /** and of the writing on it */
   ink?: string;
+  /** after a wrong play: the button pressed, the right one, or neither */
+  mark?: "wrong" | "right" | "other";
 }) {
   return (
     <button
       data-spot={label}
+      data-mark={mark}
       onClick={onClick}
       style={{ "--sheet": sheet, color: ink } as React.CSSProperties}
-      className="paper paper-button construction flex min-w-fit max-w-36 flex-1 flex-col items-center justify-center whitespace-nowrap px-2 py-1.5 font-cut text-xl leading-tight even:edge-3 @md/stage:px-3 @md/stage:py-2 @md/stage:text-2xl short:px-2 short:py-1 short:text-xl pointer-coarse:min-h-14"
+      className={`paper paper-button construction flex min-w-fit max-w-36 flex-1 flex-col items-center justify-center whitespace-nowrap px-2 py-1.5 font-cut text-xl leading-tight even:edge-3 @md/stage:px-3 @md/stage:py-2 @md/stage:text-2xl short:px-2 short:py-1 short:text-xl pointer-coarse:min-h-14 ${
+        mark === "wrong" ? "outline-4 outline-neg" : mark === "right" ? "outline-4 outline-ink" : mark === "other" ? "opacity-35" : ""
+      }`}
     >
-      <span>{label}</span>
-      {hint && k && (
+      <span className={mark === "wrong" ? "line-through decoration-2" : ""}>{label}</span>
+      {(mark === "wrong" || mark === "right") && (
+        <span className={`flex items-center gap-0.5 rounded px-1 font-sans text-xs font-bold leading-5 text-white ${mark === "wrong" ? "bg-neg" : "bg-pos"}`}>
+          {mark === "wrong" ? <X size="0.875rem" strokeWidth={3} /> : <Check size="0.875rem" strokeWidth={3} />}
+          {mark === "wrong" ? "falsch" : "richtig"}
+        </span>
+      )}
+      {!mark && hint && k && (
         <kbd className="mt-0.5 border border-current/50 px-1.5 font-sans text-[0.625rem] leading-tight pointer-coarse:hidden">{k}</kbd>
       )}
     </button>
@@ -1233,6 +1296,7 @@ function QuestionView({
   onSubmitNumbers,
   outcome,
   wrong,
+  verdict,
   stagger,
   bet,
   wagerUnits,
@@ -1267,6 +1331,8 @@ function QuestionView({
   outcome?: Outcome;
   /** the answer just given was wrong */
   wrong: boolean;
+  /** a wrong play: what was pressed and what was right, to mark the buttons */
+  verdict?: { given: Action | null; answer: Action };
 }) {
   const fc = s.fourColor;
   const disabled = phase !== "answer";
@@ -1367,7 +1433,7 @@ function QuestionView({
                   <div data-spot={`label${hi}`} className={`h-5 whitespace-nowrap px-2 text-xs leading-5 ${result || active !== null ? "paper" : ""}`}>
                     {result ? result.note : active === null ? null : hi === active ? `Hand ${hi + 1} of ${hands.length}` : handValueLabel(cards)}
                     {result && scoringOf(s) === "bankroll" && wagerUnits !== 0 && (
-                      <span className={`ml-2 ${result.result > 0 ? "text-pos" : result.result < 0 ? "text-neg" : "text-ink/75"}`}>
+                      <span className={`ml-2 ${wrong ? "text-ink/75" : result.result > 0 ? "text-pos" : result.result < 0 ? "text-neg" : "text-ink/75"}`}>
                         {fmtMoney(result.result * s.unit, true)}
                       </span>
                     )}
@@ -1400,12 +1466,12 @@ function QuestionView({
           )}
         </div>
         <div
-          className={`flex w-full max-w-xl flex-wrap justify-center gap-1.5 @md/stage:gap-2 transition-[filter] ${disabled ? "pointer-events-none brightness-95 saturate-[0.35]" : ""} ${q.kind === "play" && q.watch ? "invisible" : ""}`}
+          className={`flex w-full max-w-xl flex-wrap justify-center gap-1.5 @md/stage:gap-2 transition-[filter] ${disabled ? (verdict ? "pointer-events-none" : "pointer-events-none brightness-95 saturate-[0.35]") : ""} ${q.kind === "play" && q.watch ? "invisible" : ""}`}
         >
           {q.kind === "play" ? (
             (["H", "S", "D", "P", "R"] as Action[]).map((a) =>
               q.allowed.includes(a) ? (
-                <ActionButton key={a} label={ACTION_LABEL[a]} k={ACTION_KEYS[a]} hint={s.keyHints} {...actionSheet(a)} onClick={() => onAnswer(a)} />
+                <ActionButton key={a} mark={verdict && (a === verdict.answer ? "right" : a === verdict.given ? "wrong" : "other")} label={ACTION_LABEL[a]} k={ACTION_KEYS[a]} hint={s.keyHints} {...actionSheet(a)} onClick={() => onAnswer(a)} />
               ) : null,
             )
           ) : (
