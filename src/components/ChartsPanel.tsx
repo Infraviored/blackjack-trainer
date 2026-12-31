@@ -1,9 +1,7 @@
 "use client";
 
 import { Settings2, X } from "lucide-react";
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { openLeaflet } from "@/lib/motion";
-import { SuitShape } from "./PlayingCard";
+import { useMemo, useRef, useState } from "react";
 import { Card, isPair, upValue } from "@/lib/cards";
 import type { Question } from "@/lib/engine";
 import { fmtEv } from "@/lib/ev";
@@ -183,42 +181,10 @@ export function ChartsPanel({
   const hl = q && (q.kind === "play" || q.kind === "insurance") ? { row: rowKeyFor(q.hand), up: upValue(q.dealer) } : undefined;
   const chartProps = { rules, tc, view, hl };
 
-  const leaflet = useRef<HTMLDivElement>(null);
-  const cover = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => (leaflet.current && cover.current ? openLeaflet(leaflet.current, cover.current) : undefined), []);
-
   return (
-    <div data-dialog className="fixed inset-0 z-50 flex items-center justify-center p-[min(1.5rem,2vw)]" onMouseDown={onClose}>
-      <div className="absolute inset-0 animate-in bg-[#2b1e0a]/45" />
-      <div
-        ref={leaflet}
-        className="flat-paper @container relative isolate flex max-h-full w-full max-w-3xl flex-col text-ink"
-        onMouseDown={(e) => e.stopPropagation()}
-      >
-        <div className="backing [--edge:var(--cut-4)]" />
-        {/* The printed outside of the leaflet, only seen while it folds: front cover, the flap inside it, back cover. */}
-        <div ref={cover} hidden aria-hidden>
-          <div className="leaflet-cover absolute inset-0 flex items-center justify-center">
-            <div className="flex flex-col items-center gap-3 border-[0.2rem] border-cut-red bg-[#fbf9f3] px-8 py-5 text-ink outline-[0.35rem] outline-[#fbf9f3]">
-              <div className="font-cut text-[min(3.25rem,8vw)] font-black leading-none">Strategy charts</div>
-              <div className="flex gap-3">
-                {(["s", "h", "c", "d"] as const).map((x) => (
-                  <span key={x} className={`w-6 ${x === "s" || x === "c" ? "" : "text-cut-red"}`}>
-                    <SuitShape suit={x} />
-                  </span>
-                ))}
-              </div>
-            </div>
-          </div>
-          <div className="stock-rough absolute inset-0 flex flex-col items-center justify-center gap-2 bg-cut-blue">
-            <div className="flex flex-wrap justify-center gap-x-6 font-cut text-[min(3rem,7vw)] font-black leading-none text-[#fbf9f3]">
-              {["Hit?", "Stand?", "Double?", "Split?"].map((x, i) => (
-                <span key={x} className={["-rotate-3", "rotate-2", "-rotate-2", "rotate-3"][i]}>{x}</span>
-              ))}
-            </div>
-          </div>
-          <div className="leaflet-cover absolute inset-0" />
-        </div>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-[min(1.5rem,2vw)]" onMouseDown={onClose}>
+      <div className="absolute inset-0 bg-black/45" />
+      <div className="@container relative flex max-h-full w-full max-w-3xl flex-col rounded-lg bg-sheet text-ink" onMouseDown={(e) => e.stopPropagation()}>
         <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b-2 border-dashed border-ink/40 px-4 py-3 @lg:px-6">
           <h2 className="font-cut text-3xl leading-none">Strategy charts</h2>
           <div className="flex items-center gap-3">
@@ -231,7 +197,7 @@ export function ChartsPanel({
                 { value: "both", label: "Both" },
               ]}
             />
-            <button onClick={onClose} title="Close (Esc)" className="paper paper-button construction edge-3 flex h-8 w-8 items-center justify-center [--sheet:var(--color-cut-red)]">
+            <button onClick={onClose} title="Close (Esc)" className="paper paper-button flex h-11 w-11 shrink-0 items-center justify-center [--sheet:var(--color-cut-red)]">
               <X size="1rem" />
             </button>
           </div>
@@ -239,7 +205,7 @@ export function ChartsPanel({
 
         <div ref={pages} className="min-h-0 overflow-y-auto">
         {/* Pinned above the charts when there is height to spare. */}
-        <div className="z-20 mx-1 space-y-2 border-b border-dashed border-ink/40 bg-sheet stock px-3 py-3 @lg:px-5 [@media(min-width:40rem)_and_(min-height:40rem)]:sticky [@media(min-width:40rem)_and_(min-height:40rem)]:top-0">
+        <div className="z-20 mx-1 space-y-2 border-b border-dashed border-ink/40 bg-sheet px-3 py-3 @lg:px-5 [@media(min-width:40rem)_and_(min-height:40rem)]:sticky [@media(min-width:40rem)_and_(min-height:40rem)]:top-0">
           <CountSlider counts={COUNTS} value={count} changes={changes} onChange={setCount} />
           <div className="flex items-center justify-between gap-3 pt-1">
             <p className="min-w-0 text-sm">
@@ -255,7 +221,7 @@ export function ChartsPanel({
                 if (!editRules) pages.current?.scrollTo({ top: 0 });
               }}
               aria-expanded={editRules}
-              className={`paper paper-button flex shrink-0 items-center gap-1.5 px-3 py-1.5 text-sm ${editRules ? "construction [--sheet:var(--color-cut-yellow)]" : ""}`}
+              className={`paper paper-button flex shrink-0 items-center gap-1.5 px-3 py-1.5 text-sm ${editRules ? "[--sheet:var(--color-cut-yellow)]" : ""}`}
             >
               <Settings2 size="0.875rem" /> House rules
             </button>
@@ -266,7 +232,7 @@ export function ChartsPanel({
           <div className="mx-1 space-y-5 border-b border-dashed border-ink/40 px-3 py-4 @lg:px-5">
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
               <p className="text-sm">Only for these charts. Your table keeps its own rules.</p>
-              <button type="button" onClick={() => setRules(table)} disabled={!differs} className="paper paper-button edge-3 px-3 py-1 text-sm disabled:opacity-45">
+              <button type="button" onClick={() => setRules(table)} disabled={!differs} className="paper paper-button px-3 py-1 text-sm disabled:opacity-45">
                 Use my table&apos;s rules
               </button>
             </div>

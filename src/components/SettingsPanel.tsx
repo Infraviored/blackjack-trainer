@@ -1,16 +1,13 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
-import { PencilRing } from "./paper";
-import { TORN_EDGE } from "@/lib/paper";
-import { slideSheet } from "@/lib/motion";
 import { CARD_BACKS, FELTS, BackPattern, CardBack, CardFace, Felt, feltVars } from "@/lib/palette";
 import { CardLookContext, PlayingCard } from "./PlayingCard";
 import { sfx } from "@/lib/sound";
 import { SYSTEMS, SystemId, ROUNDING_LABEL, Rounding } from "@/lib/counting";
 import { BET_PRESETS, DEFAULT_SETTINGS, EXERCISES, HAND_TYPES, Settings, TRAIN_ASPECTS, fmtEdge, heard, houseEdge, matchBetPreset, scoringOf, switchSound, withFewest, withMost } from "@/lib/settings";
-import { Chip, Row, Section, Segmented, Stepper, Toggle } from "./controls";
+import { Chip, Row, Section, Segmented, Stepper, Toggle, picked } from "./controls";
 import { PlayColorPicker } from "./PlayColors";
 import { RuleRows } from "./RuleRows";
 
@@ -45,21 +42,13 @@ export function SettingsPanel({
   const on = heard(s);
   const balanced = SYSTEMS[s.system].balanced;
 
-  const sheet = useRef<HTMLElement>(null);
-  useLayoutEffect(() => (sheet.current ? slideSheet(sheet.current) : undefined), []);
-
   return (
-    <div data-dialog className="fixed inset-0 z-50 flex justify-end overflow-hidden" onMouseDown={onClose}>
-      <div className="absolute inset-0 animate-in bg-[#2b1e0a]/45" />
-      <aside
-        ref={sheet}
-        className="relative isolate safe-area flex h-full w-full max-w-md flex-col text-ink"
-        onMouseDown={(e) => e.stopPropagation()}
-      >
-        <div className="backing" style={{ "--edge": TORN_EDGE } as React.CSSProperties} />
+    <div className="fixed inset-0 z-50 flex justify-end overflow-hidden" onMouseDown={onClose}>
+      <div className="absolute inset-0 bg-black/45" />
+      <aside className="safe-area relative flex h-full w-full max-w-md flex-col bg-sheet text-ink" onMouseDown={(e) => e.stopPropagation()}>
         <header className="flex items-center justify-between border-b-2 border-dashed border-ink/40 px-5 py-4 sm:px-7">
           <h2 className="font-cut text-4xl leading-none">Settings</h2>
-          <button onClick={onClose} className="paper paper-button construction edge-3 px-4 py-1.5 font-cut text-lg leading-tight [--sheet:var(--color-cut-yellow)]">
+          <button onClick={onClose} className="paper paper-button px-4 py-1.5 font-cut text-lg leading-tight [--sheet:var(--color-cut-yellow)]">
             Done
           </button>
         </header>
@@ -173,7 +162,7 @@ export function SettingsPanel({
               <select
                 value={s.system}
                 onChange={(e) => set("system", e.target.value as SystemId)}
-                className="rounded-lg border border-ink/20 bg-sheet px-2 py-1 text-xs text-ink"
+                className="min-h-11 rounded-lg border border-ink/20 bg-white px-2 text-sm text-ink"
               >
                 {(Object.keys(SYSTEMS) as SystemId[]).map((k) => (
                   <option key={k} value={k}>
@@ -264,7 +253,7 @@ export function SettingsPanel({
                       r[i] = Math.max(1, Math.min(100, Number(e.target.value) || 1));
                       set("ramp", r);
                     }}
-                    className="w-full bg-transparent text-center text-sm tabular-nums outline-none"
+                    className="min-h-8 w-full bg-transparent text-center text-sm tabular-nums outline-none"
                   />
                 </label>
               ))}
@@ -357,7 +346,7 @@ export function SettingsPanel({
                 aria-label="UI scale"
                 value={uiScale}
                 onChange={(e) => onUiScale(Number(e.target.value))}
-                className="rounded-lg border border-ink/20 bg-sheet px-2 py-1 text-xs text-ink"
+                className="min-h-11 rounded-lg border border-ink/20 bg-white px-2 text-sm text-ink"
               >
                 {UI_SCALES.map((n) => (
                   <option key={n} value={n}>
@@ -367,7 +356,7 @@ export function SettingsPanel({
               </select>
             </Row>
             <Row label="Auto-advance delay">
-              <Stepper value={s.autoAdvanceMs} min={0} max={3000} step={100} onChange={(v) => set("autoAdvanceMs", v)} format={(v) => `${(v / 1000).toFixed(1)}s`} />
+              <Stepper value={s.autoAdvanceMs} min={0} max={3000} step={50} onChange={(v) => set("autoAdvanceMs", v)} format={(v) => `${(v / 1000).toFixed(2)}s`} />
             </Row>
             <Row label="Stop on mistakes" hint="Wait for Space before next">
               <Toggle value={s.pauseOnMistake} onChange={(v) => set("pauseOnMistake", v)} />
@@ -383,7 +372,7 @@ export function SettingsPanel({
             </Row>
           </Section>
 
-          <Section title="Sound & animation" note="Press M to mute or unmute everything.">
+          <Section title="Sound" note="Press M to mute or unmute everything.">
             <Row label="Music">
               <Toggle value={on.music} onChange={(v) => onChange(switchSound(s, "music", v))} />
             </Row>
@@ -396,31 +385,20 @@ export function SettingsPanel({
             <Row label="Effects volume">
               <VolumeSlider label="Effects volume" value={s.volume} disabled={!on.sound} onChange={(v) => set("volume", v)} onDone={() => sfx.play("page")} />
             </Row>
-            <Row label="Table noises" hint="Draughts, chips and paper shifting on the home page">
+            <Row label="Clock ticking" hint="While a time limit per decision is running">
               <Toggle value={s.ambience} disabled={!on.sound} onChange={(v) => set("ambience", v)} />
-            </Row>
-            <Row label="Animations">
-              <Segmented
-                value={s.animations}
-                onChange={(v) => set("animations", v)}
-                options={[
-                  { value: "off", label: "Off" },
-                  { value: "fast", label: "Fast" },
-                  { value: "normal", label: "Normal" },
-                ]}
-              />
             </Row>
           </Section>
 
           <Section title="Table & cards">
-            <div className="flex items-center justify-center gap-1.5 cutout [--hole:var(--felt-2)] rounded-[0.2rem] sm:gap-3 py-5" style={feltVars(s.felt)}>
+            <div className="bg-felt flex items-center justify-center gap-1.5 rounded-lg py-5 sm:gap-3" style={feltVars(s.felt)}>
               <PlayingCard size="sm" />
               <PlayingCard size="sm" card={{ rank: "A", suit: "s" }} />
               <PlayingCard size="sm" card={{ rank: "K", suit: "h" }} />
               <PlayingCard size="sm" card={{ rank: "7", suit: "d" }} />
               <PlayingCard size="sm" card={{ rank: "T", suit: "c" }} />
             </div>
-            <Row label="Table paper">
+            <Row label="Table colour">
               <Swatches
                 value={s.felt}
                 onChange={(v) => set("felt", v)}
@@ -463,13 +441,12 @@ export function SettingsPanel({
                     key={v}
                     type="button"
                     onClick={() => set("cardFace", v)}
-                    className={`relative flex flex-col items-center gap-1.5 px-1 pb-1.5 pt-2 text-xs ${s.cardFace === v ? "font-semibold" : "text-ink/80 hover:text-ink"}`}
+                    className={`flex flex-col items-center gap-1.5 rounded-lg border px-1 pb-1.5 pt-2 text-xs ${picked(s.cardFace === v)}`}
                   >
                     <CardLookContext.Provider value={{ fourColor: s.fourColor, back: s.cardBack, pattern: s.backPattern, face: v }}>
                       <PlayingCard size="sm" card={{ rank: "K", suit: "h" }} />
                     </CardLookContext.Provider>
                     {name}
-                    <PencilRing seed={v} on={s.cardFace === v} />
                   </button>
                 ))}
               </div>
@@ -524,7 +501,7 @@ export function SettingsPanel({
                   } else setClearArmed(true);
                 }}
                 onMouseLeave={() => setClearArmed(false)}
-                className="paper paper-button construction edge-3 px-3 py-1.5 text-xs [--sheet:var(--color-cut-red)]"
+                className="paper paper-button px-3 py-1.5 text-xs [--sheet:var(--color-cut-red)]"
               >
                 {clearArmed ? "Click again to delete all sessions" : "Clear all history"}
               </button>
@@ -548,7 +525,7 @@ function VolumeSlider({ label, value, disabled, onChange, onDone }: { label: str
         disabled={disabled}
         onChange={(e) => onChange(Number(e.target.value))}
         onPointerUp={onDone}
-        className="w-28 accent-ink disabled:opacity-30"
+        className="h-11 w-28 accent-ink disabled:opacity-30"
         aria-label={label}
       />
       <span className="w-8 text-right text-xs tabular-nums text-ink/80">{value}</span>
@@ -575,10 +552,9 @@ function Swatches<T extends string>({
           aria-label={o.label}
           aria-pressed={o.value === value}
           onClick={() => onChange(o.value)}
-          className="relative h-7 w-7 hover:-rotate-6"
+          className={`h-11 w-11 rounded-lg border-2 p-1 ${o.value === value ? "border-ink" : "border-transparent"}`}
         >
-          <span className="paper construction absolute inset-1" style={{ "--sheet": o.color } as React.CSSProperties} />
-          <PencilRing seed={o.value} on={o.value === value} />
+          <span className="block h-full w-full rounded-md border border-black/30" style={{ background: o.color }} />
         </button>
       ))}
     </div>

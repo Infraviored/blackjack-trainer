@@ -2,9 +2,6 @@
 
 import { ArrowLeft, Check, ChevronRight, Trash2 } from "lucide-react";
 import { ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { flushSync } from "react-dom";
-import { CutWord } from "./paper";
-import { growStrips, pace, pullReport } from "@/lib/motion";
 import { fmtSigned } from "@/lib/engine";
 import { MistakeRecord, errorType, fmtUnits } from "@/lib/review";
 import { CATEGORY_LABEL, SessionRecord } from "@/lib/settings";
@@ -34,7 +31,7 @@ function DeleteButton({ onDelete, compact }: { onDelete: () => void; compact?: b
       onMouseLeave={() => setArmed(false)}
       onBlur={() => setArmed(false)}
       title="Delete session"
-      className={`flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-sm transition-colors ${
+      className={`flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2.5 text-sm ${
         armed ? "bg-cut-red text-ink" : "text-ink/75 hover:bg-ink/10 hover:text-ink/90"
       }`}
     >
@@ -54,7 +51,7 @@ export function BackButton({ onClick, children }: { onClick: () => void; childre
 
 export function Panel({ title, hint, action, children }: { title: string; hint?: string; action?: ReactNode; children: ReactNode }) {
   return (
-    <section data-slip className="paper squared edge-2 p-5 @md:p-7">
+    <section className="paper p-4 @md:p-6">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="font-cut text-2xl leading-tight">{title}</h3>
@@ -82,7 +79,7 @@ function Tiles({ items }: { items: Tile[] }) {
   return (
     <div className={`grid grid-cols-2 gap-3 ${items.length === 3 ? "@2xl:grid-cols-3" : "@2xl:grid-cols-4"}`}>
       {items.map((x, i) => (
-        <div key={x.label} data-slip className={`paper construction p-4 ${room} ${["[--sheet:var(--color-cut-yellow)]", "edge-2 [--sheet:var(--color-cut-blue)]", "edge-3 [--sheet:var(--color-cut-orange)]", "edge-4 [--sheet:var(--color-cut-green)]"][i]} ${items.length === 3 && i === 2 ? "col-span-2 @2xl:col-span-1" : ""}`}>
+        <div key={x.label} className={`paper p-4 ${room} ${items.length === 3 && i === 2 ? "col-span-2 @2xl:col-span-1" : ""}`}>
           <div className="text-sm font-semibold">{x.label}</div>
           <div className="mt-1 whitespace-nowrap font-cut leading-none" style={{ fontSize: `min(3rem, var(--room) * ${(2.1 / longest).toFixed(3)})` }}>{x.value}</div>
           <div className="mt-1.5 text-sm">{x.note}</div>
@@ -95,7 +92,7 @@ function Tiles({ items }: { items: Tile[] }) {
 function ShowAll({ total, open, onToggle }: { total: number; open: boolean; onToggle: () => void }) {
   if (total <= SHORT) return null;
   return (
-    <button onClick={onToggle} aria-expanded={open} className="mt-3 rounded-lg px-2 py-1.5 text-sm text-ink/80 hover:bg-ink/10 hover:text-ink">
+    <button onClick={onToggle} aria-expanded={open} className="mt-3 min-h-11 rounded-lg px-2 text-sm text-ink/80 hover:bg-ink/10 hover:text-ink">
       {open ? "Show fewer" : `Show all ${total}`}
     </button>
   );
@@ -112,8 +109,8 @@ function BarRow({ name, value, note, share, tone }: { name: string; value: strin
         <span className="text-sm text-ink">{name}</span>
         <span className="font-pencil text-xl leading-none">{value}</span>
       </div>
-      <div className="ruled mt-1 h-4 border-b border-ink/60">
-        <div data-strip className={`stock-rough h-full shadow-[0.06rem_0.1rem_0.1rem_rgb(43_30_10/0.35)] ${tone}`} style={{ width: `${share}%` }} />
+      <div className="mt-1 h-4 bg-ink/10">
+        <div className={`h-full ${tone}`} style={{ width: `${share}%` }} />
       </div>
       <div className="mt-1 text-xs text-ink/75">{note}</div>
     </li>
@@ -226,7 +223,7 @@ function Spots({ spots, unit }: { spots: Spot[]; unit: number }) {
 
 function EvNote({ unit }: { unit: number }) {
   return (
-    <p data-slip className="paper edge-4 px-4 py-2 text-sm leading-relaxed">
+    <p className="paper px-4 py-2 text-sm leading-relaxed">
       <span className="font-semibold">EV lost</span> is what your mistakes cost on average, compared with playing perfectly. It&apos;s in betting units (u): at ${unit} a
       unit, 0.1u is {fmtDollars(unit * 0.1)}.
     </p>
@@ -255,11 +252,11 @@ function Review({ rec, onBack, onDelete }: { rec: SessionRecord; onBack: () => v
     <div className="space-y-4">
       <div className="mb-6 flex items-start justify-between gap-4">
         <div>
-          <div data-loose className="w-fit"><BackButton onClick={onBack}>All sessions</BackButton></div>
-          <h2 data-loose data-title className="paper edge-3 inline-block px-4 py-1 font-cut text-3xl leading-tight">{fmtDate(rec.date)}</h2>
-          <div data-loose className="paper mt-2 w-fit px-3 py-0.5 text-sm">{areas(rec)}</div>
+          <div className="w-fit"><BackButton onClick={onBack}>All sessions</BackButton></div>
+          <h2 className="paper inline-block px-4 py-1 font-cut text-3xl leading-tight">{fmtDate(rec.date)}</h2>
+          <div className="paper mt-2 w-fit px-3 py-0.5 text-sm">{areas(rec)}</div>
         </div>
-        <div data-loose className="paper">
+        <div className="paper">
           <DeleteButton onDelete={onDelete} />
         </div>
       </div>
@@ -399,47 +396,40 @@ export function StatsView({
 
   const spots = useMemo(() => groupSpots(agg.mistakes), [agg.mistakes]);
 
-  const page = useRef<HTMLDivElement>(null);
-  const moved = useRef(false);
-  useLayoutEffect(() => {
-    const by = moved.current;
-    moved.current = false;
-    return page.current ? growStrips(page.current, by) : undefined;
-  }, [selected, range]);
-
   /** Where the list was scrolled to, to come back to. */
   const place = useRef(0);
-  const go = (date: number, into: boolean, also?: () => void) => {
-    const main = document.documentElement;
-    if (into) place.current = main.scrollTop;
-    pullReport(page.current!, date, into, () => {
-      moved.current = pace() > 0;
-      flushSync(() => {
-        also?.();
-        setSelected(into ? date : undefined);
-      });
-      main.scrollTop = into ? 0 : place.current;
-    });
+  const restore = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    if (restore.current !== null) document.documentElement.scrollTop = restore.current;
+    restore.current = null;
+  }, [selected]);
+  const go = (date: number, into: boolean) => {
+    if (into) place.current = document.documentElement.scrollTop;
+    restore.current = into ? 0 : place.current;
+    setSelected(into ? date : undefined);
   };
 
   return (
-    <div ref={page} className="relative mx-auto w-full max-w-4xl flex-1 px-4 py-8 sm:px-6">
-      <div data-report className="@container">
+    <div className="relative mx-auto w-full max-w-4xl flex-1 px-4 py-8 sm:px-6">
+      <div className="@container">
         {rec ? (
           <Review
             rec={rec}
             onBack={() => go(rec.date, false)}
-            onDelete={() => go(rec.date, false, () => onDelete(rec.date))}
+            onDelete={() => {
+              go(rec.date, false);
+              onDelete(rec.date);
+            }}
           />
         ) : (
           <div className="space-y-4">
             <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-              <div data-loose>
+              <div>
                 <BackButton onClick={onBack}>Home</BackButton>
-                <h2><CutWord text="Report card" className="text-6xl font-black leading-none" /></h2>
+                <h2 className="font-cut text-5xl font-black leading-none text-white">Report card</h2>
               </div>
               {history.length > 0 && (
-                <div data-loose className="paper edge-4 px-4 py-1.5">
+                <div className="paper p-1.5">
                 <Segmented
                   value={range}
                   onChange={(v) => {
